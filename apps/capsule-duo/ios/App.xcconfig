@@ -1,0 +1,25 @@
+ALWAYS_SEARCH_USER_PATHS = NO
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
+CODE_SIGN_ENTITLEMENTS = CapsuleDuo/CapsuleDuo.entitlements
+CODE_SIGN_STYLE = Automatic
+CURRENT_PROJECT_VERSION = 1
+DEVELOPMENT_TEAM = J4Y8FY6JNZ
+ENABLE_USER_SCRIPT_SANDBOXING = YES
+GENERATE_INFOPLIST_FILE = YES
+INFOPLIST_FILE = Info.plist
+INFOPLIST_KEY_CFBundleDisplayName = Dear Tomorrow
+INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.lifestyle
+INFOPLIST_KEY_NSMicrophoneUsageDescription = Dear Tomorrow records the voice messages you seal for your future self. Recordings stay on this iPhone.
+INFOPLIST_KEY_NSCameraUsageDescription = Dear Tomorrow uses the camera to record video messages for your future self or someone you love.
+INFOPLIST_KEY_NSFaceIDUsageDescription = Dear Tomorrow can ask for Face ID so only you can open your capsules.
+INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = Dear Tomorrow writes out your voice messages on this iPhone so you can read them too. Nothing is sent anywhere.
+INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES
+INFOPLIST_KEY_UILaunchScreen_Generation = YES
+INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+MARKETING_VERSION = 0.1
+PRODUCT_BUNDLE_IDENTIFIER = com.ctnetworkstudios.capsuleduo
+PRODUCT_NAME = CapsuleDuo
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+TARGETED_DEVICE_FAMILY = 1
+// Set by the upload workflow; empty for local builds.
+PROVISIONING_PROFILE_SPECIFIER = $(CD_APP_PROFILE)
