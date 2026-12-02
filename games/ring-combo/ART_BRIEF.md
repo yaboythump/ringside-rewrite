@@ -32,6 +32,8 @@ icon itself should not have a tile, frame or background.
 | `kick.png` | green | A wrestling boot with a knee pad delivering a high kick, with a swoosh arc behind it. Transparent background. |
 | `show.png` | gold | A gold star burst with a microphone in the centre and small sparkles around it, showboating energy. Transparent background. |
 | `heal.png` | purple | A rolled athletic tape bandage and a water bottle, crossed, with a soft green glow. Transparent background. |
+| `reversal.png` | steel blue | A wrestler's forearm raised in a block, with a curved counter arrow swinging around it and a small blue spark. Transparent background. |
+| `weapon.png` | grey-brown (Hardcore matches only) | A beat-up wooden kendo stick crossed with a dented metal trash can lid, with a small impact spark. Transparent background. |
 
 ## Special tiles
 
