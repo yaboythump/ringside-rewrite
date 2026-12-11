@@ -58,7 +58,9 @@ The test can use an installed browser via `CHROMIUM_EXECUTABLE`. Screenshots in
 
 - Project: `ios/WrestleDeck.xcodeproj`, shared scheme `WrestleDeck`.
 - iPhone only, portrait, iOS 17+, version 1.0, build 1.
-- Proposed bundle ID: `com.ctnetworkstudios.wrestledeck` (not registered yet).
+- Registered bundle ID: `com.ctnetworkstudios.wrestledeck`.
+- App Store Connect app: `6846138242`, temporary store name `CT WrestleDeck`.
+  The shorter working name was unavailable in App Store Connect.
 - App icon: original opaque 1024px artwork; no third-party art or audio.
 - Native local save bridge accepts only the game key and local main-frame
   messages. External navigation is blocked. No network permission is needed.
@@ -68,11 +70,14 @@ The test can use an installed browser via `CHROMIUM_EXECUTABLE`. Screenshots in
 - Signing reuses the existing `ringside-testflight` environment's named secrets;
   no secret values are stored in this project. The upload path provisions this
   game's own bundle and checks that its Apple app record exists.
-- A new App Store Connect app record will be required before upload. Apple app
-  registration, Xcode archive, signing, upload, processing and tester access have
-  **not** been performed or verified in this session.
-- Public source publication is awaiting owner approval. The local source and
-  review files are ready; no new source was pushed to the public repository.
+- The app record and owner-only internal testing group have been created.
+  Signed upload, Apple processing and build assignment are the remaining release
+  steps. Automatic distribution is disabled for the internal testing group.
+- The owner explicitly approved publishing this source and uploading to
+  TestFlight. Source is on `work/standalone-wrestling-cards`, PR #87.
+- The protected signing environment accepts releases from `main`. Merging with
+  `[testflight]` in the commit message requests an upload after both verification
+  jobs pass. Other source pushes run checks only; manual upload remains available.
 
 ## Verification completed December 11, 2026
 
@@ -90,5 +95,7 @@ unavailable. These tests do not substitute for an iPhone simulator/device run.
 
 Plists, privacy manifest, asset JSON, app icon, project references, release
 workflow YAML and all embedded shell blocks passed structural validation.
-The native Swift source is adapted from the existing iOS wrapper and has not
-yet been compiled on Xcode for this new application.
+The native Swift source is adapted from the existing iOS wrapper. The new app's
+unsigned Release archive passed on both the Xcode 27 runner and macOS runner.
+The browser-test runner is pinned to Ubuntu 24.04 because the chosen Playwright
+version does not support the newer Ubuntu 26.04 runner image.
