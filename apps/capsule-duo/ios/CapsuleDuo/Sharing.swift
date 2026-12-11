@@ -63,7 +63,7 @@ enum CapsulePackage {
         var offset = 0
 
         mutating func bytes(_ count: Int) throws -> Data {
-            guard count >= 0, offset + count <= data.count else { throw CapsuleFileError.unreadable }
+            guard count >= 0, offset <= data.count, count <= data.count - offset else { throw CapsuleFileError.unreadable }
             let start = data.startIndex + offset
             offset += count
             return data.subdata(in: start..<(start + count))
@@ -77,7 +77,7 @@ enum CapsulePackage {
 }
 
 extension CapsuleStore {
-    /// Packs a capsule into a file to send. The person who receives it can't open it early either.
+    /// Packs a capsule into a file to send. The app honors its opening date; the package is not a cryptographic time lock.
     func exportFile(for capsule: Capsule, from senderName: String) throws -> URL {
         var copy = capsule
         copy.openedAt = nil
@@ -108,7 +108,8 @@ extension CapsuleStore {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let (manifest, files) = try CapsulePackage.unpack(try Data(contentsOf: url))
-        guard var incoming = try? JSONDecoder.capsule.decode(Capsule.self, from: manifest) else {
+        guard var incoming = try? JSONDecoder.capsule.decode(Capsule.self, from: manifest),
+              incoming.duration.isFinite, incoming.duration >= 0 else {
             throw CapsuleFileError.unreadable
         }
         let origin = incoming.originID ?? incoming.id
@@ -123,13 +124,22 @@ extension CapsuleStore {
         if incoming.sender == nil { incoming.sender = "A friend" }
 
         let allowed = Set(["voice.m4a", "video.mov"] + (0..<8).map { "photo-\($0).jpg" })
+        let names = files.map { $0.0 }
+        guard Set(names).count == names.count, names.allSatisfy({ allowed.contains($0) }) else {
+            throw CapsuleFileError.unreadable
+        }
+        let photoNames = names.filter { $0.hasPrefix("photo-") }
+        guard Set(photoNames) == Set((0..<photoNames.count).map { "photo-\($0).jpg" }),
+              !(names.contains("voice.m4a") && names.contains("video.mov")) else {
+            throw CapsuleFileError.unreadable
+        }
         let folder = self.folder(for: incoming.id)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for (name, data) in files where allowed.contains(name) {
             try data.write(to: folder.appendingPathComponent(name), options: [.atomic, .completeFileProtection])
         }
         incoming.isVideo = files.contains { $0.0 == "video.mov" } ? true : nil
-        incoming.photoCount = files.filter { $0.0.hasPrefix("photo-") }.count
+        incoming.photoCount = photoNames.count
         try add(incoming)
         return incoming
     }
