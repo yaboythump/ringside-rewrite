@@ -1,0 +1,19 @@
+{
+  "tool": "Built-in image generation",
+  "style": "Original fictional adult wrestlers; cinematic realistic stylized 3D videogame key art, portrait head to upper thighs, theatrical arena lighting, no text, logos or card frames.",
+  "characters": {
+    "luna": "Silver-lavender hair, crescent mask, silver/violet ring gear",
+    "bobby": "Blue-collar powerhouse, steel hard hat, charcoal singlet, lunch pail",
+    "doctor": "Black athlete, white entrance coat, teal gear, head mirror, stethoscope",
+    "tommy": "Black showman, pink/purple sequined jacket, tassels, dancing pose",
+    "nacho": "Stocky Mexican luchador, ornate gold and chili-red mask and cape",
+    "mariposa": "Latina luchadora, monarch butterfly mask and orange wing cape",
+    "sasquatch": "Mountain-man powerhouse, wild hair/beard, brown fur-trim singlet",
+    "rusty": "Cowboy wrestler, leather hat and fringed vest, lasso, blue tights",
+    "baron": "Heavyset aristocrat, curled moustache, burgundy velvet and gold gear",
+    "madame": "Black female punk powerhouse, purple braided mohawk, violet leather",
+    "boss": "Dark-skinned powerhouse, black/gold armored entrance vest, dominant pose"
+  },
+  "arena": "Empty squared ring, red ropes, black corner posts, blurred crowd, violet/blue/gold spotlights.",
+  "delivery": "All artwork embedded into the offline app; no runtime image service."
+}

@@ -67,7 +67,7 @@ struct GameView: UIViewRepresentable {
 final class GameController: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     static let bridgeName = "wrestledeckGame"
     private static let keys: Set<String> = [
-        "wrestledeck-save-v1"
+        "wrestledeck-save-v1", "wrestledeck-save-v1-backup"
     ]
     private static let maximumSaveBytes = 512 * 1024
     let gameURL = Bundle.main.url(forResource: "index", withExtension: "html")
