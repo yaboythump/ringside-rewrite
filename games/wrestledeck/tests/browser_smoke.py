@@ -37,6 +37,8 @@ try:
   assert page.locator('.hero img').evaluate('(img)=>img.complete&&img.naturalWidth>0')
   page.locator('#nav [data-page="collection"]').click()
   assert page.locator('.grid .card').count()==11
+  card_bounds=page.locator('.grid .card').first.bounding_box();art_bounds=page.locator('.grid .card img').first.bounding_box()
+  assert abs(card_bounds['y']-art_bounds['y'])<5, 'Portrait must fill the card from its top edge'
   page.screenshot(path=str(shots/'02-collection.png'),full_page=True)
   page.locator('.grid [data-card="bobby"]').click()
   page.locator('[data-train="bobby"]').click()
@@ -56,6 +58,8 @@ try:
    ids=battle['player'][:2 if event['tag'] else 1]
    for wrestler in ids:page.locator(f'.match-deck [data-card="{wrestler}"]').click()
    if page.locator('#special').is_enabled():page.locator('#special').click()
+   lock_bounds=page.locator('#lock-in').bounding_box();nav_bounds=page.locator('#nav').bounding_box()
+   assert lock_bounds['y']+lock_bounds['height']<=nav_bounds['y'], 'Lock-in control must fit above navigation at 393px'
    page.locator('#lock-in').click()
    assert saved()['battle']['awaiting'] is True
    assert len(saved()['battle']['rounds'])==i+1
