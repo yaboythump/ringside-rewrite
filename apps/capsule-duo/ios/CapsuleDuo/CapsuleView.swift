@@ -180,7 +180,10 @@ struct CapsuleView: View {
         VStack(alignment: .leading, spacing: 16) {
             SectionTitle(text: "Inside")
             VStack(alignment: .leading, spacing: 12) {
-                if capsule.hasVideo {
+                if capsule.isWritten == true {
+                Label("A letter from your past", systemImage: "envelope.open")
+                    .foregroundStyle(Palette.gold)
+            } else if capsule.hasVideo {
                     Label(capsule.duration > 0 ? "A \(CapsuleFormat.duration(capsule.duration)) video message" : "A video message",
                           systemImage: "video")
                 } else {
@@ -244,7 +247,10 @@ struct CapsuleView: View {
             }
             .padding(.top, 16)
 
-            if capsule.hasVideo {
+            if capsule.isWritten == true {
+                Label("A letter from your past", systemImage: "envelope.open")
+                    .foregroundStyle(Palette.gold)
+            } else if capsule.hasVideo {
                 if FileManager.default.fileExists(atPath: store.mediaURL(for: capsule).path) {
                     VideoMessage(url: store.mediaURL(for: capsule))
                         .frame(maxHeight: 420)
@@ -297,7 +303,7 @@ struct CapsuleView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .onAppear { if !capsule.hasVideo { player.load(store.audioURL(for: capsule)) } }
+        .onAppear { if !capsule.hasVideo && capsule.isWritten != true { player.load(store.audioURL(for: capsule)) } }
     }
 
     private func notePane(_ capsule: Capsule) -> some View {

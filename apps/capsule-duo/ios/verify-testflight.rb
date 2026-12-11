@@ -34,7 +34,7 @@ version = "#{ENV.fetch('GITHUB_RUN_NUMBER')}.#{ENV.fetch('GITHUB_RUN_ATTEMPT')}"
     puts "Confirmed App Store Connect build #{version}: #{status}"
     File.open(ENV.fetch('GITHUB_STEP_SUMMARY'), 'a') { |f| f.puts("Dear Tomorrow build **#{version}** confirmed in App Store Connect: **#{status}**.") }
     abort('Apple marked the uploaded build invalid.') if %w[INVALID FAILED].include?(status)
-    exit(0)
+    exit(0) if status == 'VALID'
   end
   sleep(20) if attempt < 35
 end

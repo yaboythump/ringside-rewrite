@@ -70,7 +70,7 @@ struct ComposeView: View {
     }
 
     private var hasMessage: Bool {
-        mediaMode == .video ? videoURL != nil : recorder.hasRecording
+        (mediaMode == .video ? videoURL != nil : recorder.hasRecording) || !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !photos.isEmpty
     }
     @State private var fold = FoldGesture()
     @State private var onDuo = false
@@ -91,7 +91,7 @@ struct ComposeView: View {
     private var lockDescription: String {
         switch lockKind {
         case .date:
-            return "You won't be able to listen until \(unlockDate.formatted(date: .long, time: .shortened))."
+            return "Dear Tomorrow will keep this capsule sealed until \(unlockDate.formatted(date: .long, time: .shortened))."
         case .openWhen:
             return "You can open it when \(openWhen.trimmingCharacters(in: .whitespacesAndNewlines)). Try to wait for the real moment."
         }
@@ -114,7 +114,7 @@ struct ComposeView: View {
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Launch") { confirmingSeal = true }
+                    Button("Seal") { confirmingSeal = true }
                         .fontWeight(.semibold)
                         .disabled(!canSeal)
                 }
@@ -441,18 +441,17 @@ struct ComposeView: View {
         let taken: URL?
         if isVideo {
             taken = videoURL
-            videoURL = nil
         } else {
-            taken = recorder.takeFile()
+            taken = recorder.fileURL
         }
-        guard let file = taken else {
-            errorMessage = CapsuleError.noRecording.localizedDescription
-            return
-        }
+        let file = taken
         do {
             let capsule = try store.seal(title: title, note: note, lock: lock, recording: file, duration: duration,
                                          photos: photos, prompt: prompt, replyTo: replyTo,
-                                         isVideo: isVideo, recipient: recipient)
+                                         isVideo: isVideo && file != nil, recipient: recipient)
+            recorder.discard()
+            if let videoURL { try? FileManager.default.removeItem(at: videoURL) }
+            videoURL = nil
             if recipient != nil {
                 let url = try store.exportFile(for: capsule, from: displayName)
                 Task {

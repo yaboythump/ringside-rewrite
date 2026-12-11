@@ -47,6 +47,8 @@ struct ShelfView: View {
     @State private var selected: UUID?
     @State private var showingAbout = false
     @State private var startedDemo = false
+    @AppStorage("dearTomorrowWelcomed") private var welcomed = false
+    @State private var showingWelcome = false
 
     var body: some View {
         NavigationStack {
@@ -75,6 +77,9 @@ struct ShelfView: View {
                 CapsuleView(capsuleID: id)
             }
         }
+        .alert("Storage", isPresented: Binding(get: { store.storageError != nil }, set: { if !$0 { store.storageError = nil } })) {
+            Button("OK", role: .cancel) { store.storageError = nil }
+        } message: { Text(store.storageError ?? "") }
         .tint(Palette.wax)
         .fullScreenCover(isPresented: $composing) {
             ComposeView(initialFocus: composeFocus, initialPrompt: composePrompt)
@@ -99,7 +104,13 @@ struct ShelfView: View {
             composing = true
         }
         .sheet(isPresented: $showingAbout) { AboutView() }
-        .task { startDemoIfAsked() }
+        .fullScreenCover(isPresented: $showingWelcome) {
+            WelcomeView { welcomed = true; showingWelcome = false }
+        }
+        .task {
+            startDemoIfAsked()
+            if !welcomed && !ProcessInfo.processInfo.arguments.contains("-CapsuleDemo") { showingWelcome = true }
+        }
     }
 
     // MARK: Panes
@@ -114,18 +125,16 @@ struct ShelfView: View {
                     Button { destination = "Scheduled" } label: { Image(systemName: "bell").font(.title2) }
                     Button { showingAbout = true } label: { Image(systemName: "gearshape").font(.title2) }
                 }.foregroundStyle(Palette.gold)
-                ZStack(alignment: .bottom) {
-                    Image(systemName: "envelope").font(.system(size: 58, weight: .ultraLight))
-                    Image(systemName: "clock.fill").font(.system(size: 25)).padding(5)
-                        .background(Circle().fill(Palette.paper)).offset(y: 6)
-                }
-                    .foregroundStyle(Palette.gold)
-                    .shadow(color: Palette.gold.opacity(0.65), radius: 18)
+                Image("EnvelopeBrand")
+                    .resizable().scaledToFit()
+                    .frame(width: 112, height: 112)
+                    .clipShape(RoundedRectangle(cornerRadius: 24))
+                    .accessibilityHidden(true)
                 Text("Dear Tomorrow")
                     .font(.system(size: 34, weight: .medium, design: .serif).italic())
                     .foregroundStyle(Palette.gold)
                     .lineLimit(1).minimumScaleFactor(0.5)
-                Text("MESSAGES TO YOUR FUTURE SELF")
+                Text("YOUR MEMORIES. YOURS FOREVER.")
                     .font(.caption2.weight(.medium)).tracking(2)
                     .foregroundStyle(Palette.ink)
             }
@@ -191,7 +200,7 @@ struct ShelfView: View {
                 .foregroundStyle(Palette.ink)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 22)
-                .background(LinearGradient(colors: [Palette.nebula.opacity(0.6), Palette.paper], startPoint: .bottomLeading, endPoint: .topTrailing))
+                .background { Image("Sunrise").resizable().scaledToFill().overlay(Palette.paper.opacity(0.2)) }
                 .clipShape(RoundedRectangle(cornerRadius: 18))
 
         }
@@ -375,7 +384,7 @@ struct AboutView: View {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Dear Tomorrow").font(.system(size: 28, weight: .bold, design: .rounded))
-                        Text("Record a voice message for your future self, seal it, and open it when the day comes. Made for iPhone Duo: on the open phone, recording sits on one side of the fold and your notes on the other.")
+                        Text("Your memories. Yours forever. Create voice messages, videos, letters and photo memories for a future date or a meaningful moment.")
                             .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 6)
@@ -386,17 +395,21 @@ struct AboutView: View {
                 Section("How it works") {
                     Label("Seal a capsule until a date, and you'll get a notification when it unlocks", systemImage: "calendar")
                     Label("Or seal it as “Open when…” and open it when that moment comes", systemImage: "envelope")
-                    Label("Sealed means sealed: there's no listening early", systemImage: "lock.fill")
+                    Label("Opening dates are enforced by the app using your device clock", systemImage: "lock.fill")
                     Label("Stuck? Tap “Give me a question” for a prompt to answer", systemImage: "sparkles")
                     Label("After opening one, reply to your past self and start a conversation across the years", systemImage: "arrowshape.turn.up.left")
                     Label("Read any opened message as text, written out on this iPhone", systemImage: "text.quote")
                     Label("On iPhone Duo, fold the phone closed to seal a capsule, and unfold it to open one that's ready", systemImage: "iphone")
                     Label("Add a written note and photos that appear when you open it", systemImage: "photo.on.rectangle")
                     Label("Record a video instead of a voice message", systemImage: "video")
-                    Label("Make a capsule for someone else and send it by Messages, AirDrop or email. It stays sealed for them too", systemImage: "gift")
+                    Label("Make a capsule for someone else and send it by Messages, AirDrop or email. The recipient opens the shared file in Dear Tomorrow", systemImage: "gift")
+                }
+                Section("Widgets") {
+                    Text("Touch and hold your Home Screen, choose Edit, then Add Widget. Search for Dear Tomorrow and choose a countdown. For the Lock Screen, touch and hold it, choose Customize, then tap the widget area.")
+                    Text("Widgets show countdowns and counts, without capsule titles or sender names.")
                 }
                 Section("Your data") {
-                    Text("Your capsules live on this iPhone and, if iCloud backup is on, in your own private iCloud. There's no account and no Dear Tomorrow server. Capsules you send travel as a file through Messages, AirDrop or email.")
+                    Text("Your capsules live on this iPhone and, if iCloud backup is on, in your own private iCloud. There's no account and no Dear Tomorrow server. Shared capsule files are readable outside Dear Tomorrow. Share only with people you trust. Dear Tomorrow does not provide hosted future delivery.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 Section {

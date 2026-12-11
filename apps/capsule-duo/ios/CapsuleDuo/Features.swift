@@ -368,3 +368,42 @@ struct FoldGesture {
 extension View {
     func onHinge(_ perform: @escaping (Double) -> Void) -> some View { modifier(HingeWatcher(onChange: perform)) }
 }
+
+
+/// First-launch introduction uses the same production assets as the dashboard.
+struct WelcomeView: View {
+    let finish: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var appeared = false
+
+    var body: some View {
+        ZStack {
+            CosmicBackground()
+            ScrollView {
+                VStack(spacing: 24) {
+                    Image("EnvelopeBrand").resizable().scaledToFit()
+                        .frame(maxWidth: 180).clipShape(RoundedRectangle(cornerRadius: 32))
+                        .accessibilityHidden(true)
+                    Text("Dear Tomorrow")
+                        .font(.system(.largeTitle, design: .serif).weight(.medium))
+                        .foregroundStyle(Palette.gold)
+                    Text("Your memories. Yours forever.")
+                        .font(.title2).multilineTextAlignment(.center)
+                    Text("A little piece of today, waiting for tomorrow.")
+                        .font(.body).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+                    VStack(alignment: .leading, spacing: 20) {
+                        Label("Record your voice, write a letter, or preserve a video and photographs.", systemImage: "envelope")
+                        Label("Choose a future date or an Open When moment.", systemImage: "calendar")
+                        Label("Keep memories on your iPhone, with optional iCloud backup in Settings.", systemImage: "lock")
+                    }.font(.body).card()
+                    Button("Begin your first memory", action: finish)
+                        .buttonStyle(GlowButtonStyle(colors: [Palette.gold, Palette.wax]))
+                    Text("One purchase. All features included. No subscription or account required.")
+                        .font(.footnote).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+                }.padding(28).frame(maxWidth: 560).frame(maxWidth: .infinity)
+                    .opacity(appeared ? 1 : 0)
+            }
+        }.foregroundStyle(Palette.ink)
+        .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.5)) { appeared = true } }
+    }
+}

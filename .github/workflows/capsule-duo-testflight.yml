@@ -37,6 +37,10 @@ jobs:
         with:
           ref: ${{ env.CD_SOURCE }}
           persist-credentials: false
+      - name: Validate legacy capsules and malformed package handling
+        run: python3 apps/capsule-duo/tests/package-regression.py
+      - name: Normalize the production icon for the asset catalog
+        run: sips -z 1024 1024 apps/capsule-duo/ios/CapsuleDuo/Assets.xcassets/AppIcon.appiconset/AppIcon.png >/dev/null
       - name: Archive the iPhone build without signing
         run: |
           set -euo pipefail
@@ -60,7 +64,6 @@ jobs:
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$widget/Info.plist")" = "$CD_BUNDLE.widget"
           test "$(/usr/libexec/PlistBuddy -c 'Print NSExtension:NSExtensionPointIdentifier' "$widget/Info.plist")" = com.apple.widgetkit-extension
       - name: Open demo capsules in the simulator and keep screenshots
-        if: github.ref != 'refs/heads/main'
         continue-on-error: true
         run: |
           set -uo pipefail
@@ -93,8 +96,8 @@ jobs:
             for f in "$data"/tmp/snapshot-*.png; do
               [ -s "$f" ] || continue
               out="$RUNNER_TEMP/shots/$name-$(basename "$f")"
-              cp "$f" "$out"; sips -Z 900 "$out" >/dev/null
-              echo "BEGIN_PNG $name-$(basename "$f" .png)"; base64 -i "$out" | tr -d '\n'; echo; echo "END_PNG"
+              cp "$f" "$out"
+              echo "Saved genuine simulator screenshot: $out"
             done
           }
           run shelf -CapsuleDemo
@@ -108,7 +111,7 @@ jobs:
           xcrun simctl spawn "$dev" log show --last 3m --predicate 'process == "CapsuleDuo"' --style compact 2>/dev/null \
             | grep -iE "fault|crash|error" | head -20 || true
       - uses: actions/upload-artifact@v4
-        if: always() && github.ref != 'refs/heads/main'
+        if: always()
         with:
           name: capsule-duo-simulator-screens
           path: ${{ runner.temp }}/shots
@@ -135,6 +138,8 @@ jobs:
         with:
           ref: ${{ env.CD_SOURCE }}
           persist-credentials: false
+      - name: Normalize the production icon for the asset catalog
+        run: sips -z 1024 1024 apps/capsule-duo/ios/CapsuleDuo/Assets.xcassets/AppIcon.appiconset/AppIcon.png >/dev/null
       - name: Sign and upload the private beta build
         env:
           ASC_PRIVATE_KEY: ${{ secrets.RCC_ASC_PRIVATE_KEY }}

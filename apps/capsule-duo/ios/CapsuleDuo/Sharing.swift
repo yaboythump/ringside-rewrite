@@ -19,6 +19,7 @@ enum CapsuleFileError: LocalizedError {
 /// Layout: "DTCAPSULE1", manifest length (UInt32), manifest JSON, file count (UInt32),
 /// then for each file: name length (UInt16), name, data length (UInt64), data.
 enum CapsulePackage {
+    static let maximumBytes = 512 * 1024 * 1024
     private static let magic = Data("DTCAPSULE1".utf8)
 
     static func pack(manifest: Data, files: [(String, Data)]) -> Data {
@@ -37,9 +38,11 @@ enum CapsulePackage {
     }
 
     static func unpack(_ data: Data) throws -> (manifest: Data, files: [(String, Data)]) {
+        guard data.count <= maximumBytes else { throw CapsuleFileError.unreadable }
         var reader = Reader(data: data)
         guard try reader.bytes(magic.count) == magic else { throw CapsuleFileError.unreadable }
         let manifestLength = Int(try reader.integer(UInt32.self))
+        guard manifestLength <= 1_048_576 else { throw CapsuleFileError.unreadable }
         let manifest = try reader.bytes(manifestLength)
         let count = Int(try reader.integer(UInt32.self))
         guard count <= 64 else { throw CapsuleFileError.unreadable }
@@ -51,6 +54,7 @@ enum CapsulePackage {
             guard length <= UInt64(Int.max) else { throw CapsuleFileError.unreadable }
             files.append((name, try reader.bytes(Int(length))))
         }
+        guard reader.offset == data.count else { throw CapsuleFileError.unreadable }
         return (manifest, files)
     }
 
@@ -99,7 +103,9 @@ extension CapsuleStore {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Outbox-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appendingPathComponent("\(safe).dtcapsule")
-        try CapsulePackage.pack(manifest: manifest, files: files).write(to: url, options: .atomic)
+        let package = CapsulePackage.pack(manifest: manifest, files: files)
+        guard package.count <= CapsulePackage.maximumBytes else { throw CapsuleFileError.unreadable }
+        try package.write(to: url, options: [.atomic, .completeFileProtection])
         return url
     }
 
@@ -107,7 +113,9 @@ extension CapsuleStore {
     func importCapsule(from url: URL) throws -> Capsule {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        let (manifest, files) = try CapsulePackage.unpack(try Data(contentsOf: url))
+        let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? Int.max
+        guard size <= CapsulePackage.maximumBytes else { throw CapsuleFileError.unreadable }
+        let (manifest, files) = try CapsulePackage.unpack(try Data(contentsOf: url, options: .mappedIfSafe))
         guard var incoming = try? JSONDecoder.capsule.decode(Capsule.self, from: manifest),
               incoming.duration.isFinite, incoming.duration >= 0 else {
             throw CapsuleFileError.unreadable
@@ -133,14 +141,26 @@ extension CapsuleStore {
               !(names.contains("voice.m4a") && names.contains("video.mov")) else {
             throw CapsuleFileError.unreadable
         }
+        for (name, data) in files {
+            if name.hasPrefix("photo-") {
+                guard UIImage(data: data) != nil else { throw CapsuleFileError.unreadable }
+            } else if name == "voice.m4a" {
+                guard (try? AVAudioPlayer(data: data)) != nil else { throw CapsuleFileError.unreadable }
+            } else if name == "video.mov" {
+                guard data.count > 12, ["ftyp", "moov", "mdat", "wide", "free"].contains(String(data: data[4..<8], encoding: .ascii) ?? "") else { throw CapsuleFileError.unreadable }
+            }
+        }
         let folder = self.folder(for: incoming.id)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var committed = false
+        defer { if !committed { try? FileManager.default.removeItem(at: folder) } }
         for (name, data) in files where allowed.contains(name) {
             try data.write(to: folder.appendingPathComponent(name), options: [.atomic, .completeFileProtection])
         }
         incoming.isVideo = files.contains { $0.0 == "video.mov" } ? true : nil
         incoming.photoCount = photoNames.count
         try add(incoming)
+        committed = true
         return incoming
     }
 }
@@ -171,7 +191,13 @@ struct ShareSheet: UIViewControllerRepresentable {
     let url: URL
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        let controller = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        controller.completionWithItemsHandler = { _, _, _, _ in
+            if url.deletingLastPathComponent().lastPathComponent.hasPrefix("Outbox-") {
+                try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+            }
+        }
+        return controller
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}

@@ -21,6 +21,10 @@ struct CosmicBackground: View {
             ZStack {
                 LinearGradient(colors: [Palette.paper, Color(red: 0.16, green: 0.11, blue: 0.29), Palette.paper],
                                startPoint: .top, endPoint: .bottom)
+                Image("Sunrise")
+                    .resizable().scaledToFill()
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                    .clipped().opacity(0.45)
                 RadialGradient(colors: [Palette.gold.opacity(0.32), Palette.nebula.opacity(0.14), .clear],
                                center: UnitPoint(x: 0.5, y: 0.27), startRadius: 0,
                                endRadius: max(proxy.size.width, proxy.size.height) * 0.48)
