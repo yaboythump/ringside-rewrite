@@ -1,0 +1,5 @@
+.test-venv/
+review/
+__pycache__/
+*.xcuserstate
+xcuserdata/
