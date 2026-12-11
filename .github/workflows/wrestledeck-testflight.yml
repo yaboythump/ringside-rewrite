@@ -41,7 +41,7 @@ jobs:
           persist-credentials: false
       - name: Test the offline build and mobile layout
         run: |
-          node --test games/wrestledeck/tests/engine.test.cjs
+          node --test games/wrestledeck/tests/engine.test.cjs games/wrestledeck/tests/main-event.test.cjs
           python3 -m venv "$RUNNER_TEMP/deck-venv"
           "$RUNNER_TEMP/deck-venv/bin/pip" install 'playwright==1.58.0'
           "$RUNNER_TEMP/deck-venv/bin/python" -m playwright install --with-deps chromium
@@ -67,6 +67,7 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" != "pull_request" ]]; then
             export DEVELOPER_DIR=/Applications/Xcode_27.1.app/Contents/Developer
           fi
+          python3 games/wrestledeck/build.py "$RUNNER_TEMP/wrestledeck-verify.html"
           archive="$RUNNER_TEMP/deck-verify.xcarchive"
           xcodebuild -project "$DECK_PROJECT" -scheme WrestleDeck \
             -configuration Release -destination 'generic/platform=iOS' \
@@ -91,7 +92,7 @@ jobs:
               "device family": info.get("UIDeviceFamily") == [1],
               "export declaration": info.get("ITSAppUsesNonExemptEncryption") is False,
               "privacy manifest": privacy.get("NSPrivacyTracking") is False,
-              "offline bundle parity": (app / "index.html").read_bytes() == Path("games/wrestledeck/index.html").read_bytes(),
+              "offline bundle parity": (app / "index.html").read_bytes() == (Path(os.environ["RUNNER_TEMP"]) / "wrestledeck-verify.html").read_bytes(),
           }
           for name, passed in checks.items():
               print(f"{name}: {'PASS' if passed else 'FAIL'}")
