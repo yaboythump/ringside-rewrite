@@ -8,7 +8,7 @@
   try{state=read(KEY)||G.initial();}catch{try{state=read(BACKUP)||G.initial();}catch{state=G.initial();}saveError('A saved game could not load. A recovery save was used when available.');}
   function saveError(message='Progress could not be saved. Keep the game open and free up device storage.'){$('#save-error').className='save-error';$('#save-error').textContent=message;}
   document.addEventListener('wrestledeck-save-error',()=>saveError());
-  function persist(next){try{const old=storage.get(KEY);if(old)storage.set(BACKUP,old);storage.set(KEY,JSON.stringify(next));state=next;counters();return true;}catch{saveError();return false;}}
+  function persist(next){try{const old=storage.get(KEY);let validOld=false;if(old){try{G.validate(JSON.parse(old));validOld=true;}catch{}}if(validOld)storage.set(BACKUP,old);storage.set(KEY,JSON.stringify(next));state=next;counters();return true;}catch{saveError();return false;}}
   function counters(){$('#coins').textContent=state.coins.toLocaleString();$('#picks').textContent=state.picks;}
   document.documentElement.style.setProperty('--arena',`url("${ART.arena}")`);
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

@@ -110,5 +110,10 @@ try:
   assert np.evaluate("JSON.parse(__saves['"+KEY+"']).coins")==300
   assert np.evaluate("Boolean(__saves['"+KEY+"-backup'])")
   assert not errors,errors
+  recovery=browser.new_context(viewport={'width':393,'height':852})
+  recovery.add_init_script("localStorage.setItem('wrestledeck-save-v1','{bad');localStorage.setItem('wrestledeck-save-v1-backup',"+json.dumps(json.dumps(old))+");")
+  rp=recovery.new_page();rp.goto(url);assert rp.locator('#save-error').is_visible()
+  assert rp.evaluate("JSON.parse(localStorage.getItem('wrestledeck-save-v1')).coins")==450
+  assert rp.evaluate("JSON.parse(localStorage.getItem('wrestledeck-save-v1-backup')).coins")==450
   browser.close();print('PASS: v1 migration, art loading, training, pack/reload, four bouts with solo/tag selection, saved results, one-time rewards, draft/reload, tour, sound, reduced motion, 320–430px layouts, native persistence, zero external requests')
 finally:server.shutdown()
