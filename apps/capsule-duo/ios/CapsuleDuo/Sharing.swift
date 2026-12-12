@@ -178,7 +178,7 @@ extension CapsuleStore {
                       let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
                       let width = properties[kCGImagePropertyPixelWidth] as? Int,
                       let height = properties[kCGImagePropertyPixelHeight] as? Int,
-                      width > 0, height > 0, width <= 4096, height <= 4096,
+                      width > 0, height > 0, width <= 2048, height <= 2048,
                       UIImage(data: data) != nil else { throw CapsuleFileError.unreadable }
             } else if name == "voice.m4a" {
                 guard (try? AVAudioPlayer(data: data)) != nil else { throw CapsuleFileError.unreadable }

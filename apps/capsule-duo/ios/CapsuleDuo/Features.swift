@@ -34,7 +34,6 @@ enum Transcriber {
                     box.resume(nil)
                 }
             }
-            box.task = task
             DispatchQueue.global().asyncAfter(deadline: .now() + 90) {
                 box.resume(nil)
                 task.cancel()
@@ -46,7 +45,6 @@ enum Transcriber {
     private final class ResumeOnce: @unchecked Sendable {
         private var continuation: CheckedContinuation<String?, Never>?
         private let lock = NSLock()
-        var task: SFSpeechRecognitionTask?
 
         init(_ continuation: CheckedContinuation<String?, Never>) { self.continuation = continuation }
 
