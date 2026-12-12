@@ -44,6 +44,11 @@ struct CountdownView: View {
     @Environment(\.widgetFamily) private var family
     let entry: CountdownEntry
 
+    private var readyCount: Int {
+        guard let summary = entry.summary else { return 0 }
+        return summary.readyCount + ((summary.nextDate.map { $0 <= entry.date } ?? false) ? 1 : 0)
+    }
+
     private var days: Int? {
         guard let date = entry.summary?.nextDate else { return nil }
         return WidgetSummary.daysUntil(date, from: entry.date)
@@ -52,7 +57,7 @@ struct CountdownView: View {
     private var dayLine: String {
         guard let days else { return "" }
         switch days {
-        case 0: return "Lands today"
+        case 0: return "Ready to open"
         case 1: return "Less than a day to go"
         default: return "\(days) days to go"
         }
@@ -62,7 +67,7 @@ struct CountdownView: View {
         switch family {
         case .accessoryInline:
             if let days {
-                Text("Dear Tomorrow · \(days == 0 ? "a capsule lands today" : "\(days)d to go")")
+                Text("Dear Tomorrow · \(days == 0 ? "a memory is ready" : "\(days)d to go")")
             } else {
                 Text("Dear Tomorrow")
             }
@@ -71,20 +76,20 @@ struct CountdownView: View {
                 AccessoryWidgetBackground()
                 VStack(spacing: 0) {
                     Image(systemName: "envelope.fill").font(.system(size: 10))
-                    Text(days.map(String.init) ?? "–")
+                    Text(readyCount > 0 ? "Ready" : days.map(String.init) ?? "–")
                         .font(.system(size: 20, weight: .bold, design: .rounded))
                         .minimumScaleFactor(0.5)
-                    Text("days").font(.system(size: 9))
+                    Text(readyCount > 0 ? "to open" : "days").font(.system(size: 9))
                 }
             }
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 1) {
                 Label("Dear Tomorrow", systemImage: "envelope.fill")
                     .font(.system(size: 12, weight: .semibold))
-                if let summary = entry.summary, summary.readyCount > 0 {
-                    Text("\(summary.readyCount) ready to open").font(.system(size: 15, weight: .bold))
-                } else if let title = entry.summary?.nextTitle {
-                    Text(title).font(.system(size: 13)).lineLimit(1)
+                if readyCount > 0 {
+                    Text("\(readyCount) ready to open").font(.system(size: 15, weight: .bold))
+                } else if entry.summary?.nextDate != nil {
+                    Text("Your next memory").font(.system(size: 13)).lineLimit(1)
                     Text(dayLine).font(.system(size: 15, weight: .bold))
                 } else {
                     Text("Nothing in orbit").font(.system(size: 13))
@@ -105,14 +110,14 @@ struct CountdownView: View {
 
             Spacer(minLength: 0)
 
-            if let summary = entry.summary, summary.readyCount > 0 {
-                Text("\(summary.readyCount)")
+            if readyCount > 0 {
+                Text("\(readyCount)")
                     .font(.system(size: 40, weight: .bold, design: .serif))
                     .foregroundStyle(Look.gold)
-                Text(summary.readyCount == 1 ? "capsule is ready to open" : "capsules are ready to open")
+                Text(readyCount == 1 ? "capsule is ready to open" : "capsules are ready to open")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Look.ink)
-            } else if let summary = entry.summary, let title = summary.nextTitle, let days {
+            } else if let summary = entry.summary, summary.nextDate != nil, let days {
                 Text(days == 0 ? "Today" : "\(days)")
                     .font(.system(size: 40, weight: .bold, design: .serif))
                     .foregroundStyle(Look.gold)
@@ -120,7 +125,7 @@ struct CountdownView: View {
                 Text(days == 0 ? "a capsule lands" : days == 1 ? "day to go" : "days to go")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Look.muted)
-                Text(summary.nextFrom.map { "From \($0): \(title)" } ?? title)
+                Text("Your next memory")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Look.ink)
                     .lineLimit(family == .systemSmall ? 2 : 1)
