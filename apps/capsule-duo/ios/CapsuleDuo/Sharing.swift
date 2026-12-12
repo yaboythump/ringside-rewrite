@@ -169,8 +169,18 @@ extension CapsuleStore {
         }
         let photoNames = names.filter { $0.hasPrefix("photo-") }
         guard Set(photoNames) == Set((0..<photoNames.count).map { "photo-\($0).jpg" }),
+              incoming.photoCount == photoNames.count,
               !(names.contains("voice.m4a") && names.contains("video.mov")) else {
             throw CapsuleFileError.unreadable
+        }
+        if incoming.isWritten == true {
+            guard !names.contains("voice.m4a"), !names.contains("video.mov"), !incoming.hasVideo else {
+                throw CapsuleFileError.unreadable
+            }
+        } else {
+            guard names.contains(incoming.hasVideo ? "video.mov" : "voice.m4a") else {
+                throw CapsuleFileError.unreadable
+            }
         }
         for (name, data) in files {
             if name.hasPrefix("photo-") {
@@ -284,8 +294,10 @@ struct CameraRecorder: UIViewControllerRepresentable {
             let draft = FileManager.default.temporaryDirectory.appendingPathComponent("draft-\(UUID().uuidString).mov")
             do {
                 try FileManager.default.copyItem(at: source, to: draft)
+                try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: draft.path)
                 onFinish(draft)
             } catch {
+                try? FileManager.default.removeItem(at: draft)
                 onFinish(nil)
             }
         }

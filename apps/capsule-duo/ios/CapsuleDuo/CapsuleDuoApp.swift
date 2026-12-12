@@ -142,6 +142,17 @@ enum CapsuleSelfTest {
             do { _ = try await receiver.importCapsule(from: damaged); throw TestFailure.acceptedDamagedFile }
             catch TestFailure.acceptedDamagedFile { throw TestFailure.acceptedDamagedFile }
             catch { pass("Trailing-data package rejected without modifying Vault") }
+            var missingMedia = letter
+            missingMedia.id = UUID()
+            missingMedia.isWritten = nil
+            let incomplete = root.appendingPathComponent("missing-media.dtcapsule")
+            try CapsulePackage.pack(manifest: JSONEncoder.capsule.encode(missingMedia), files: []).write(to: incomplete)
+            do { _ = try await receiver.importCapsule(from: incomplete); throw TestFailure.acceptedDamagedFile }
+            catch TestFailure.acceptedDamagedFile { throw TestFailure.acceptedDamagedFile }
+            catch {
+                guard receiver.capsules.count == 1 else { throw CapsuleFileError.unreadable }
+                pass("Package missing declared recording rejected without modifying Vault")
+            }
             let reopened = CapsuleStore(root: store.root)
             guard reopened.capsules.first?.note == letter.note, reopened.capsules.first?.isOpened == true else { throw CapsuleFileError.unreadable }
             pass("Store reload preserves written content and opened state")
