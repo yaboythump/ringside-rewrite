@@ -21,6 +21,10 @@ struct CosmicBackground: View {
             ZStack {
                 LinearGradient(colors: [Palette.paper, Color(red: 0.16, green: 0.11, blue: 0.29), Palette.paper],
                                startPoint: .top, endPoint: .bottom)
+                Image("Sunrise")
+                    .resizable().scaledToFill()
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                    .clipped().opacity(0.45)
                 RadialGradient(colors: [Palette.gold.opacity(0.32), Palette.nebula.opacity(0.14), .clear],
                                center: UnitPoint(x: 0.5, y: 0.27), startRadius: 0,
                                endRadius: max(proxy.size.width, proxy.size.height) * 0.48)
@@ -145,81 +149,26 @@ struct CapsuleOrb: View {
     var opened: Bool
     var ready: Bool = false
     var size: CGFloat = 46
-    /// 0...1 progress toward unlocking, drawn as an orbit around the planet.
     var progress: Double? = nil
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var spin = false
-    @State private var pulse = false
-
-    private var core: [Color] {
-        if opened { return [Color(red: 0.75, green: 0.95, blue: 1.0), Palette.cyan, Color(red: 0.1, green: 0.25, blue: 0.5)] }
-        if ready { return [Color(red: 1.0, green: 0.97, blue: 0.8), Palette.gold, Color(red: 0.85, green: 0.35, blue: 0.15)] }
-        return [Color(red: 0.95, green: 0.8, blue: 1.0), Palette.wax, Color(red: 0.2, green: 0.08, blue: 0.45)]
-    }
-
-    private var accent: Color { opened ? Palette.cyan : ready ? Palette.gold : Palette.wax }
-
     var body: some View {
-        ZStack {
-            Circle()
-                .fill(RadialGradient(colors: [accent.opacity(0.55), accent.opacity(0)], center: .center,
-                                     startRadius: size * 0.2, endRadius: size * 0.75))
-                .scaleEffect(pulse ? 1.12 : 0.92)
-
-            if let progress {
-                Circle()
-                    .stroke(Color.white.opacity(0.1), lineWidth: max(2, size * 0.025))
-                    .frame(width: size * 0.98, height: size * 0.98)
-                Circle()
-                    .trim(from: 0, to: max(0.02, min(progress, 1)))
-                    .stroke(Palette.glow, style: StrokeStyle(lineWidth: max(2, size * 0.025), lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .frame(width: size * 0.98, height: size * 0.98)
-                    .shadow(color: accent.opacity(0.8), radius: 6)
+        Image("EnvelopeBrand").resizable().scaledToFit()
+            .frame(width: size, height: size)
+            .clipShape(RoundedRectangle(cornerRadius: size * 0.22))
+            .overlay(alignment: .bottomTrailing) {
+                Image(systemName: opened ? "envelope.open.fill" : ready ? "lock.open.fill" : "lock.fill")
+                    .font(.system(size: max(12, size * 0.12)))
+                    .foregroundStyle(Palette.gold).padding(max(4, size * 0.04))
+                    .background(Circle().fill(Palette.paper))
             }
-
-            Circle()
-                .fill(RadialGradient(colors: core, center: UnitPoint(x: 0.32, y: 0.28),
-                                     startRadius: 0, endRadius: size * 0.42))
-                .frame(width: size * 0.56, height: size * 0.56)
-                .overlay(Circle().stroke(.white.opacity(0.35), lineWidth: 0.6))
-                .shadow(color: accent.opacity(0.9), radius: size * 0.14)
-
-            if !opened {
-                Ellipse()
-                    .stroke(LinearGradient(colors: [.white.opacity(0.85), accent.opacity(0.2), .white.opacity(0.7)],
-                                           startPoint: .leading, endPoint: .trailing),
-                            lineWidth: max(1.2, size * 0.035))
-                    .frame(width: size * 0.92, height: size * 0.26)
-                    .rotationEffect(.degrees(-18))
-                Image(systemName: ready ? "lock.open.fill" : "lock.fill")
-                    .font(.system(size: size * 0.17, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.92))
-                    .shadow(color: .black.opacity(0.3), radius: 2)
-            } else {
-                Image(systemName: "sparkles")
-                    .font(.system(size: size * 0.2, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.95))
+            .overlay {
+                if let progress {
+                    RoundedRectangle(cornerRadius: size * 0.22)
+                        .trim(from: 0, to: min(1, max(0, progress)))
+                        .stroke(Palette.gold, lineWidth: 2)
+                }
             }
-
-            // A small moon orbiting sealed capsules.
-            if !opened {
-                Circle()
-                    .fill(.white)
-                    .frame(width: max(3, size * 0.07), height: max(3, size * 0.07))
-                    .shadow(color: accent, radius: 3)
-                    .offset(x: size * 0.42)
-                    .rotationEffect(.degrees(spin ? 360 : 0))
-            }
-        }
-        .frame(width: size, height: size)
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.linear(duration: ready ? 4 : 9).repeatForever(autoreverses: false)) { spin = true }
-            withAnimation(.easeInOut(duration: ready ? 1.1 : 2.6).repeatForever(autoreverses: true)) { pulse = true }
-        }
-        .accessibilityHidden(true)
+            .shadow(color: Palette.gold.opacity(ready ? 0.25 : 0.08), radius: 12)
+            .accessibilityHidden(true)
     }
 }
 

@@ -1,37 +1,53 @@
-# Capsule Duo
+# Dear Tomorrow (formerly Capsule Duo)
 
-Voice messages to your future self, made for iPhone Duo.
+A private personal time-capsule app for iPhone, including fold-aware layouts on supported iPhone Duo devices.
 
-- **Record:** tap the wax-red mic and talk for up to 10 minutes. Listen back and re-record as often as you like before sealing.
-- **Seal it:** pick when it unlocks, either **on a date** (1 month, 6 months, 1 year, 5 years or any date and time) or **"Open when…"** (a moment like *I'm having a hard day* or *I reach my goal*).
-- **Sealed means sealed:** a sealed capsule shows only its envelope, a countdown and what's inside (length, note, photo count). There's no way to listen early. A date capsule sends a notification the moment it unseals. An "Open when…" capsule asks "Is it time?" before it opens.
-- **Add a note and photos:** up to 4 photos and a written note travel with the recording and appear only once it's opened.
-- **Fold-aware:** on the open iPhone Duo the home screen puts recording on one side of the fold and your capsules on the other. While composing, the recorder and the note/lock options each get a side. An opened capsule plays on one side with the note and photos on the other. On a regular phone the two halves stack in one scroll.
-- **Private:** everything lives in the app's Application Support folder with file protection on. No account, no server, no upload.
+Create voice, video or written messages with photos; choose a date or an "Open when..." moment; and revisit memories in the vault. The app supports reminders, guided prompts, replies, Face ID, transcripts, optional private iCloud backup and countdown widgets. Send a capsule file through Messages, AirDrop or email; the recipient imports it using Dear Tomorrow. There is no hosted delivery service or account system.
 
-## How it works
+## Privacy and limitations
 
-| Path | What it is |
-|---|---|
-| `ios/CapsuleDuo/CapsuleStore.swift` | Capsule model, on-device storage, unlock rules and reminders |
-| `ios/CapsuleDuo/Audio.swift` | Recorder (AAC, live levels) and player |
-| `ios/CapsuleDuo/DuoLayout.swift` | `DuoSplit`, which lays two panes around the fold, plus the shared look |
-| `ios/CapsuleDuo/ShelfView.swift` | Home screen |
-| `ios/CapsuleDuo/ComposeView.swift` | Record, label, lock, note, photos, seal |
-| `ios/CapsuleDuo/CapsuleView.swift` | Sealed envelope, breaking the seal, playback |
+- Capsules are stored on-device; optional iCloud backup uses the user's own iCloud container. No Dear Tomorrow server.
+- Opening dates are enforced by the app UI using the device clock, not cryptographic time locks. Exported capsule packages are readable outside the app; share only with trusted recipients. Do not advertise tamper-proof or end-to-end encrypted delivery.
+- Notification delivery depends on OS permissions and settings; Face ID is an optional app access control, not a separate encryption mechanism.
+- Speech recognition permissions and processing behavior must be verified before finalizing App Store privacy disclosures.
 
-The fold comes from `GeometryProxy.reservedRegions(kind: .division)` (iOS 27.1), the same as Quilune.
+## Release candidate gates
 
-Simulator flags used by the workflow: `-CapsuleDemo` (example capsules in a throwaway folder), `-CapsuleSealedDemo`, `-CapsuleOpenedDemo`, `-CapsuleCompose`, `-CapsuleLandscape`, `-CapsuleFakeFold` and `-CapsuleSnapshot`.
+- [ ] Test on standard iPhone and Duo: portrait, landscape, safe areas, Dynamic Type and VoiceOver.
+- [ ] Compare real screenshots with the approved midnight-purple, champagne-gold and ivory design.
+- [ ] Verify voice, written and video capsules; photos; sealing, countdown and opening; replies; Face ID and permission denial.
+- [ ] Verify valid, malformed and duplicate shared files; sender and recipient experience.
+- [ ] Verify notification timing, expired capsules and date changes; iCloud backup, restore and deletion; widget refresh.
+- [ ] Verify saved capsules survive upgrade from build 29.1 without migration loss.
+- [ ] Confirm accurate privacy policy and support URLs, App Store privacy questionnaire, age rating, screenshots and listing metadata.
+- [x] Owner model: $4.99 USD one-time App Store download; no free tier, subscription, ads, IAP or account. Apple price schedule configured with automatic international equivalents.
+- [ ] Account holder completes banking and W-9; Paid Apps Agreement currently pending user info.
+- [ ] Signed release candidate accepted in App Store Connect, internal TestFlight reviewed by owner; submit for review only after gates pass.
 
-## Getting it on TestFlight
+Bundle ID remains `com.ctnetworkstudios.capsuleduo`; do not create a new app record or modify existing capsule format. Feature branches matching `feature/capsule-duo*` run archive and simulator checks; merging to main automatically builds and uploads a private TestFlight beta. A successful archive is not a substitute for device testing.
 
-1. Merge the pull request. GitHub's Mac builds the app and uploads it.
-2. One time only: in App Store Connect go to **Apps → + → New App**, name it **Capsule Duo** and pick bundle ID `com.ctnetworkstudios.capsuleduo`. (The upload step registers the bundle ID if it isn't listed yet; run it once and it will appear.)
-3. If the first upload stopped because the app record didn't exist yet, go to **Actions → Capsule Duo TestFlight → Run workflow** on `main`. The build appears in TestFlight a few minutes later.
 
-The upload uses the same `ringside-testflight` signing secrets as the other apps.
+## Version 1.0 implementation update
 
-## Later
+The existing app now includes letter/photo capsules without audio, persistent local drafts,
+streamed shared-file exports, bounded and validated imports, generic private reminders,
+privacy-safe widget summaries, app-switcher protection above modal screens, title search
+and Vault filters, local storage reporting, and the approved purple/gold visual direction
+with production sunrise and envelope assets. Original bundle, iCloud container, app group
+and saved capsule format are preserved; the optional `isWritten` field is backward compatible.
 
-Capsules sent to someone else (a parent recording for a child's 18th birthday, say) need a server to hold them, so they're a second phase.
+Support: Ctwonderworks@gmail.com. Product/support/privacy/terms source is in `website/`.
+The deployed server-address URLs are recorded in `release/listing.json`; branded-domain
+routing is still outstanding. Apple rejected the exact proposed store name as already used.
+Do not claim the listing name is reserved or release-ready.
+
+The Mac workflow runs the production package parser against malformed input and legacy JSON.
+It also launches an isolated simulator lifecycle test and captures genuine app screens on
+Duo and standard iPhone simulators. Only `VALID` processing plus verified internal Me group
+availability qualifies as a confirmed TestFlight upload. App Store listing changes remain
+drafts with manual release control. No review submission or public launch is authorized.
+
+A physical device is still required to validate real recording/camera permissions, biometrics,
+Messages/AirDrop, notification delivery, signed widgets, iCloud upload and restoration after
+reinstall/on another device, and upgrading real saved memories from beta 29.1. Simulator
+fixture roundtrips are not a substitute for those tests.

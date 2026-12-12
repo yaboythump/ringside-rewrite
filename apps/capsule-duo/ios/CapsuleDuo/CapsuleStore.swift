@@ -34,6 +34,8 @@ struct Capsule: Codable, Identifiable, Hashable {
     /// The id of the original capsule, so the same file isn't added twice.
     var originID: UUID? = nil
 
+    var isWritten: Bool? = nil
+
     var hasVideo: Bool { isVideo == true }
 
     var isOpened: Bool { openedAt != nil }
@@ -70,6 +72,8 @@ final class CapsuleStore: ObservableObject {
     /// Told about every saved or deleted capsule (id, deleted), for iCloud backup and widgets.
     var onChange: ((UUID, Bool) -> Void)?
 
+    @Published var storageError: String?
+
     let root: URL
     private let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
@@ -91,7 +95,7 @@ final class CapsuleStore: ObservableObject {
             let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             self.root = support.appendingPathComponent("Capsules", isDirectory: true)
         }
-        try? fm.createDirectory(at: self.root, withIntermediateDirectories: true)
+        try? fm.createDirectory(at: self.root, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
         load()
     }
 
@@ -123,7 +127,11 @@ final class CapsuleStore: ObservableObject {
         let folders = (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
         capsules = folders.compactMap { folder in
             guard let data = try? Data(contentsOf: folder.appendingPathComponent("capsule.json")) else { return nil }
-            return try? decoder.decode(Capsule.self, from: data)
+            guard data.count <= 1_048_576,
+                  let capsule = try? decoder.decode(Capsule.self, from: data),
+                  capsule.id.uuidString == folder.lastPathComponent,
+                  (0...8).contains(capsule.photoCount), capsule.duration.isFinite, capsule.duration >= 0 else { return nil }
+            return capsule
         }
         .sorted { $0.createdAt > $1.createdAt }
     }
@@ -153,10 +161,15 @@ final class CapsuleStore: ObservableObject {
                               openedAt: nil, duration: duration, photoCount: photos.count,
                               prompt: prompt, replyToID: replyTo,
                               isVideo: isVideo ? true : nil, recipient: recipient)
-        try fm.createDirectory(at: folder(for: capsule.id), withIntermediateDirectories: true)
+        capsule.isWritten = recording == nil ? true : nil
+        let destination = folder(for: capsule.id)
+        try fm.createDirectory(at: destination, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
+        var committed = false
+        defer { if !committed { try? fm.removeItem(at: destination) } }
         if let recording {
             guard fm.fileExists(atPath: recording.path) else { throw CapsuleError.noRecording }
-            try fm.moveItem(at: recording, to: mediaURL(for: capsule))
+            try fm.copyItem(at: recording, to: mediaURL(for: capsule))
+            try fm.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: mediaURL(for: capsule).path)
         }
         for (index, data) in photos.enumerated() {
             try data.write(to: folder(for: capsule.id).appendingPathComponent("photo-\(index).jpg"),
@@ -164,6 +177,7 @@ final class CapsuleStore: ObservableObject {
         }
         capsule.photoCount = photos.count
         try write(capsule)
+        committed = true
         scheduleReminder(for: capsule)
         let sealed = capsule
         // Write it out now if speech recognition is already allowed; otherwise it can be made after opening.
@@ -214,12 +228,14 @@ final class CapsuleStore: ObservableObject {
         guard var current = capsules.first(where: { $0.id == capsule.id }),
               !current.isOpened, current.canOpen(at: Date()) else { return }
         current.openedAt = Date()
-        try? write(current)
+        do { try write(current) }
+        catch { storageError = "Couldn’t save the opened capsule. Please try again." }
     }
 
     func delete(_ capsule: Capsule) {
+        do { try FileManager.default.removeItem(at: folder(for: capsule.id)) }
+        catch { storageError = "Couldn’t delete this capsule. Please try again."; return }
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [capsule.id.uuidString])
-        try? FileManager.default.removeItem(at: folder(for: capsule.id))
         capsules.removeAll { $0.id == capsule.id }
         onChange?(capsule.id, true)
     }
@@ -232,17 +248,28 @@ final class CapsuleStore: ObservableObject {
 
     func requestNotificationPermission() async {
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+        refreshReminders()
+    }
+
+    func refreshReminders() {
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: capsules.map { $0.id.uuidString })
+        let upcoming = capsules.filter { !$0.isOpened && ($0.unlockDate ?? .distantPast) > Date() }
+            .sorted { ($0.unlockDate ?? .distantFuture) < ($1.unlockDate ?? .distantFuture) }
+        for capsule in upcoming.prefix(60) { scheduleReminder(for: capsule) }
     }
 
     private func scheduleReminder(for capsule: Capsule) {
         guard let date = capsule.unlockDate, date > Date() else { return }
         let content = UNMutableNotificationContent()
-        content.title = capsule.sender.map { "Your capsule from \($0) just unsealed" } ?? "A capsule just unsealed"
-        content.body = capsule.title.isEmpty
-            ? "You left yourself a message on \(capsule.createdAt.formatted(date: .long, time: .omitted)). It's ready."
-            : "“\(capsule.title)” from \(capsule.createdAt.formatted(date: .long, time: .omitted)) is ready to open."
+        content.title = "A memory is ready"
+        content.body = "Open Dear Tomorrow to revisit your capsule."
         content.sound = .default
-        let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        var parts = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+        parts.calendar = Calendar(identifier: .gregorian)
+        parts.timeZone = TimeZone(secondsFromGMT: 0)
         let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
         let request = UNNotificationRequest(identifier: capsule.id.uuidString, content: content, trigger: trigger)
         UNUserNotificationCenter.current().add(request)
@@ -279,7 +306,14 @@ final class CapsuleStore: ObservableObject {
                     openedAt: nil, duration: 75, photoCount: 0, prompt: "What would you tell the person who recorded this?",
                     replyToID: launch.id),
         ]
-        for capsule in examples { try? write(capsule) }
+        for var capsule in examples {
+            capsule.isWritten = true
+            capsule.isVideo = nil
+            capsule.duration = 0
+            capsule.transcript = nil
+            if capsule.note.isEmpty { capsule.note = "A little piece of today, waiting for tomorrow. Remember what mattered, and how far you have come." }
+            try? write(capsule)
+        }
         capsules.sort { $0.createdAt > $1.createdAt }
     }
 }
@@ -295,7 +329,7 @@ enum CapsuleFormat {
             return years >= 2 ? "Opens in \(Int(years)) years" : "Opens in over a year"
         }
         if days >= 2 { return "Opens in \(days) days" }
-        if days == 1 { return "Opens tomorrow" }
+        if days == 1 { return "Opens in 1 day" }
         let hours = Int(seconds / 3600)
         if hours >= 1 { return "Opens in \(hours) hour\(hours == 1 ? "" : "s")" }
         let minutes = max(1, Int(seconds / 60))

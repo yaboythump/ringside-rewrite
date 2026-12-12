@@ -24,7 +24,7 @@ env:
   CD_PROJECT: apps/capsule-duo/ios/CapsuleDuo.xcodeproj
 
 concurrency:
-  group: ringside-capsule-duo-testflight-${{ github.ref }}-${{ github.event_name }}-${{ github.sha }}
+  group: ringside-capsule-duo-testflight-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -37,6 +37,10 @@ jobs:
         with:
           ref: ${{ env.CD_SOURCE }}
           persist-credentials: false
+      - name: Validate legacy capsules and malformed package handling
+        run: python3 apps/capsule-duo/tests/package-regression.py
+      - name: Normalize the production icon for the asset catalog
+        run: sips -z 1024 1024 apps/capsule-duo/ios/CapsuleDuo/Assets.xcassets/AppIcon.appiconset/AppIcon.png >/dev/null
       - name: Archive the iPhone build without signing
         run: |
           set -euo pipefail
@@ -60,18 +64,27 @@ jobs:
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$widget/Info.plist")" = "$CD_BUNDLE.widget"
           test "$(/usr/libexec/PlistBuddy -c 'Print NSExtension:NSExtensionPointIdentifier' "$widget/Info.plist")" = com.apple.widgetkit-extension
       - name: Open demo capsules in the simulator and keep screenshots
-        if: github.ref != 'refs/heads/main'
-        continue-on-error: true
         run: |
-          set -uo pipefail
-          dev="$(xcrun simctl list devices available -j | python3 -c '
+          set -euo pipefail
+          read -r device_type runtime < <(xcrun simctl list devices available -j | python3 -c '
           import json,sys
           d=json.load(sys.stdin)["devices"]
-          names=[x for r,l in d.items() if "iOS" in r for x in l]
+          names=[dict(x,runtime=r) for r,l in d.items() if "iOS" in r for x in l]
           duo=[x for x in names if "Duo" in x["name"]]
           pick=(duo or [x for x in names if "Pro" in x["name"]] or names)[0]
-          print(pick["udid"], pick["name"], file=sys.stderr)
-          print(pick["udid"])')"
+          print(pick["name"], file=sys.stderr)
+          print(pick["deviceTypeIdentifier"],pick["runtime"])')
+          dev="$(xcrun simctl create "Dear Tomorrow CI $GITHUB_RUN_ID" "$device_type" "$runtime")"
+          duo="$dev"
+          standard=""
+          cleanup_simulators() {
+            for owned_device in "$duo" "$standard"; do
+              [ -n "$owned_device" ] || continue
+              xcrun simctl shutdown "$owned_device" >/dev/null 2>&1 || true
+              xcrun simctl delete "$owned_device" >/dev/null 2>&1 || true
+            done
+          }
+          trap cleanup_simulators EXIT
           xcodebuild -project "$CD_PROJECT" -scheme CapsuleDuo -configuration Debug \
             -sdk iphonesimulator -destination "id=$dev" -derivedDataPath "$RUNNER_TEMP/sim" \
             CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/sim.log" 2>&1 || { grep -E "error:" "$RUNNER_TEMP/sim.log" | head -40; exit 1; }
@@ -86,29 +99,70 @@ jobs:
             name="$1"; shift
             xcrun simctl terminate "$dev" $bundle >/dev/null 2>&1 || true
             data="$(xcrun simctl get_app_container "$dev" $bundle data)"
-            rm -f "$data"/tmp/snapshot-*.png "$data/tmp/layout.txt"
-            xcrun simctl launch "$dev" $bundle -CapsuleSnapshot "$@"
-            sleep 18
+            rm -f "$data"/tmp/snapshot-*.png "$data/tmp/layout.txt" "$data/tmp/debug-progress.txt"
+            launch_output="$(xcrun simctl launch "$dev" $bundle -CapsuleSnapshot "$@")" || return 1
+            echo "$launch_output"
+            app_pid="$(printf '%s' "$launch_output" | awk '{print $NF}')"
+            for attempt in $(seq 1 45); do
+              if [ -s "$data/tmp/snapshot-2.png" ]; then break; fi
+              sleep 2
+            done
+            cp "$data/tmp/debug-progress.txt" "$RUNNER_TEMP/shots/$name-debug.txt" 2>/dev/null || true
+            cat "$data/tmp/debug-progress.txt" 2>/dev/null || true
+            if [ ! -s "$data/tmp/snapshot-2.png" ]; then
+              xcrun simctl io "$dev" screenshot --display=1 "$RUNNER_TEMP/shots/$name-native.png" || true
+              sample "$app_pid" 2 -file "$RUNNER_TEMP/shots/$name-process-sample.txt" 2>/dev/null || true
+              ps -p "$app_pid" -o pid=,state=,command= || true
+              xcrun simctl spawn "$dev" log show --last 2m --predicate 'process == "CapsuleDuo"' --style compact 2>/dev/null | tail -60 || true
+              return 1
+            fi
             cat "$data/tmp/layout.txt" 2>/dev/null || true
             for f in "$data"/tmp/snapshot-*.png; do
               [ -s "$f" ] || continue
               out="$RUNNER_TEMP/shots/$name-$(basename "$f")"
-              cp "$f" "$out"; sips -Z 900 "$out" >/dev/null
-              echo "BEGIN_PNG $name-$(basename "$f" .png)"; base64 -i "$out" | tr -d '\n'; echo; echo "END_PNG"
+              cp "$f" "$out"
+              echo "Saved genuine simulator screenshot: $out"
             done
           }
           run shelf -CapsuleDemo
           run sealed -CapsuleDemo -CapsuleSealedDemo
           run opened -CapsuleDemo -CapsuleOpenedDemo
           run compose -CapsuleDemo -CapsuleCompose
+          run write -CapsuleDemo -CapsuleWrite
+          run vault -CapsuleDemo -CapsuleVault
+          run settings -CapsuleDemo -CapsuleSettings
+          run welcome -CapsuleDemo -CapsuleWelcome
+          read -r standard_type standard_runtime < <(xcrun simctl list devices available -j | python3 -c 'import json,sys; a=[dict(x,runtime=k) for k,v in json.load(sys.stdin)["devices"].items() if "iOS" in k for x in v if "Duo" not in x["name"] and "iPhone" in x["name"]]; p=next((x for x in a if "Pro Max" in x["name"]),a[0]); print(p["deviceTypeIdentifier"],p["runtime"])')
+          standard="$(xcrun simctl create "Dear Tomorrow Standard CI $GITHUB_RUN_ID" "$standard_type" "$standard_runtime")"
+          if [ "$standard" != "$duo" ]; then
+            dev="$standard"
+            xcrun simctl boot "$dev" || true
+            xcrun simctl bootstatus "$dev" -b
+            xcrun simctl install "$dev" "$app"
+            run iphone-home -CapsuleDemo
+            run iphone-write -CapsuleDemo -CapsuleWrite
+            run iphone-opened -CapsuleDemo -CapsuleOpenedDemo
+            xcrun simctl ui "$dev" content_size accessibility-extra-extra-extra-large || true
+            run iphone-large-text -CapsuleDemo
+            xcrun simctl ui "$dev" content_size large || true
+            dev="$duo"
+          fi
           run spread -CapsuleDemo -CapsuleLandscape -CapsuleFakeFold
           run spread-opened -CapsuleDemo -CapsuleLandscape -CapsuleFakeFold -CapsuleOpenedDemo
+          run selftest -CapsuleDemo -CapsuleSelfTest
+          data="$(xcrun simctl get_app_container "$dev" $bundle data)"
+          for attempt in $(seq 1 30); do
+            [ -s "$data/tmp/selftest.json" ] && break
+            sleep 2
+          done
+          cp "$data/tmp/selftest.json" "$RUNNER_TEMP/shots/selftest.json"
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(json.dumps(d,indent=2)); sys.exit(0 if d["success"] else 1)' "$RUNNER_TEMP/shots/selftest.json" || exit 1
           xcrun simctl help 2>&1 | grep -iE "hinge|fold|posture|display|unfold" | head -20 || true
           xcrun simctl io help 2>&1 | grep -iE "hinge|fold|posture|display|unfold" | head -20 || true
           xcrun simctl spawn "$dev" log show --last 3m --predicate 'process == "CapsuleDuo"' --style compact 2>/dev/null \
             | grep -iE "fault|crash|error" | head -20 || true
       - uses: actions/upload-artifact@v4
-        if: always() && github.ref != 'refs/heads/main'
+        if: always()
         with:
           name: capsule-duo-simulator-screens
           path: ${{ runner.temp }}/shots
@@ -135,6 +189,8 @@ jobs:
         with:
           ref: ${{ env.CD_SOURCE }}
           persist-credentials: false
+      - name: Normalize the production icon for the asset catalog
+        run: sips -z 1024 1024 apps/capsule-duo/ios/CapsuleDuo/Assets.xcassets/AppIcon.appiconset/AppIcon.png >/dev/null
       - name: Sign and upload the private beta build
         env:
           ASC_PRIVATE_KEY: ${{ secrets.RCC_ASC_PRIVATE_KEY }}
@@ -360,8 +416,11 @@ jobs:
             -exportPath "$RUNNER_TEMP/cd-testflight-export" -exportOptionsPlist "$export_options" "${auth[@]}"
 
           ruby apps/capsule-duo/ios/verify-testflight.rb "$auth_key"
+          ruby apps/capsule-duo/ios/prepare-listing.rb "$auth_key"
       - uses: actions/upload-artifact@v4
         if: success()
         with:
           name: capsule-duo-testflight-status
-          path: ${{ runner.temp }}/capsule-duo-testflight-status.json
+          path: |
+            ${{ runner.temp }}/capsule-duo-testflight-status.json
+            ${{ runner.temp }}/dear-tomorrow-listing-status.json

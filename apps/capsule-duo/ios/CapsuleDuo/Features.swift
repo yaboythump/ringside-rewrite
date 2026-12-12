@@ -34,7 +34,10 @@ enum Transcriber {
                     box.resume(nil)
                 }
             }
-            box.task = task
+            DispatchQueue.global().asyncAfter(deadline: .now() + 90) {
+                box.resume(nil)
+                task.cancel()
+            }
         }
     }
 
@@ -42,7 +45,6 @@ enum Transcriber {
     private final class ResumeOnce: @unchecked Sendable {
         private var continuation: CheckedContinuation<String?, Never>?
         private let lock = NSLock()
-        var task: SFSpeechRecognitionTask?
 
         init(_ continuation: CheckedContinuation<String?, Never>) { self.continuation = continuation }
 
@@ -245,31 +247,76 @@ enum AppLock {
 struct AppLockGate: ViewModifier {
     @AppStorage(AppLock.enabledKey) private var lockEnabled = false
     @Environment(\.scenePhase) private var scenePhase
-    @State private var locked = UserDefaults.standard.bool(forKey: AppLock.enabledKey)
-    @State private var checking = false
+    @State private var hasBeenActive = false
+    @State private var needsUnlock = UserDefaults.standard.bool(forKey: AppLock.enabledKey)
 
     func body(content: Content) -> some View {
         content
+            .allowsHitTesting(!lockEnabled || !needsUnlock)
+            .accessibilityHidden(lockEnabled && needsUnlock)
             .overlay {
-                if lockEnabled && locked {
-                    LockScreen(checking: checking) { Task { await unlock() } }
-                        .transition(.opacity)
+                if lockEnabled && needsUnlock {
+                    LockScreen(checking: false, unlock: activate)
                 }
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .background && lockEnabled { locked = true }
-                if phase == .active && lockEnabled && locked { Task { await unlock() } }
+                if phase == .background && lockEnabled { needsUnlock = true }
+                if (phase == .inactive || phase == .background) && hasBeenActive { PrivacyShield.shared.cover() }
+                if phase == .active { hasBeenActive = true; activate() }
             }
-            .task { if lockEnabled && locked { await unlock() } }
+            .task {
+                if UIApplication.shared.applicationState == .active { hasBeenActive = true }
+                activate()
+            }
     }
 
     @MainActor
+    private func activate() {
+        if lockEnabled && needsUnlock {
+            PrivacyShield.shared.activate { needsUnlock = false }
+        } else { PrivacyShield.shared.hide() }
+    }
+}
+
+/// Covers modal screens only after the app has acquired its real key window.
+@MainActor
+private final class PrivacyShield {
+    static let shared = PrivacyShield()
+    private var window: UIWindow?
+    private var checking = false
+    private var didUnlock: (() -> Void)?
+
+    func cover() {
+        guard window == nil,
+              let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
+              scene.windows.contains(where: { $0.isKeyWindow }) else { return }
+        let window = UIWindow(windowScene: scene)
+        window.windowLevel = .alert + 1
+        let controller = UIHostingController(rootView: LockScreen(checking: false) { Task { await self.unlock() } })
+        controller.view.accessibilityViewIsModal = true
+        window.rootViewController = controller
+        window.isHidden = false
+        self.window = window
+    }
+
+    func activate(onUnlock: @escaping () -> Void) {
+        didUnlock = onUnlock
+        cover()
+        Task { await unlock() }
+    }
+
+    func hide() { window?.isHidden = true; window = nil; didUnlock = nil }
+
     private func unlock() async {
         guard !checking else { return }
         checking = true
-        let ok = await AppLock.authenticate(reason: "Unlock your capsules")
+        let success = await AppLock.authenticate(reason: "Unlock your memories")
         checking = false
-        if ok { withAnimation(.easeOut(duration: 0.25)) { locked = false } }
+        if success {
+            let callback = didUnlock
+            hide()
+            callback?()
+        }
     }
 }
 
@@ -367,4 +414,90 @@ struct FoldGesture {
 
 extension View {
     func onHinge(_ perform: @escaping (Double) -> Void) -> some View { modifier(HingeWatcher(onChange: perform)) }
+}
+
+
+/// First-launch introduction uses the same production assets as the dashboard.
+struct WelcomeView: View {
+    let finish: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var appeared = false
+
+    var body: some View {
+        ZStack {
+            CosmicBackground()
+            ScrollView {
+                VStack(spacing: 24) {
+                    Image("EnvelopeBrand").resizable().scaledToFit()
+                        .frame(maxWidth: 180).clipShape(RoundedRectangle(cornerRadius: 32))
+                        .accessibilityHidden(true)
+                    Text("Dear Tomorrow")
+                        .font(.system(.largeTitle, design: .serif).weight(.medium))
+                        .foregroundStyle(Palette.gold)
+                    Text("Your memories. Yours forever.")
+                        .font(.title2).multilineTextAlignment(.center)
+                    Text("A little piece of today, waiting for tomorrow.")
+                        .font(.body).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+                    VStack(alignment: .leading, spacing: 20) {
+                        Label("Record your voice, write a letter, or preserve a video and photographs.", systemImage: "envelope")
+                        Label("Choose a future date or an Open When moment.", systemImage: "calendar")
+                        Label("Keep memories on your iPhone, with optional iCloud backup in Settings.", systemImage: "lock")
+                    }.font(.body).card()
+                    Button("Begin your first memory", action: finish)
+                        .buttonStyle(GlowButtonStyle(colors: [Palette.gold, Palette.wax]))
+                    Text("One purchase. All features included. No subscription or account required.")
+                        .font(.footnote).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+                }.padding(28).frame(maxWidth: 560).frame(maxWidth: .infinity)
+                    .opacity(appeared ? 1 : 0)
+            }
+        }.foregroundStyle(Palette.ink)
+        .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.5)) { appeared = true } }
+    }
+}
+
+
+struct NotificationSettings: View {
+    @EnvironmentObject private var store: CapsuleStore
+    @State private var status = "Checking…"
+    var body: some View {
+        Section("Reminders") {
+            LabeledContent("Notifications", value: status)
+            Button("Enable capsule reminders") {
+                Task { await store.requestNotificationPermission(); await refresh() }
+            }
+            Link("Open iPhone notification settings", destination: URL(string: UIApplication.openSettingsURLString)!)
+            Text("Reminders use generic wording. iOS controls delivery; disabled notifications don’t affect your saved memories.").font(.footnote)
+        }.task { await refresh() }
+    }
+    private func refresh() async {
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        status = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional ? "Enabled" : "Not enabled"
+    }
+}
+
+
+struct StorageSettings: View {
+    @EnvironmentObject private var store: CapsuleStore
+    @State private var storage = "Calculating…"
+    var body: some View {
+        Section("Device storage") {
+            LabeledContent("Capsules and drafts", value: storage)
+            Text("There is no capsule-count limit. Available device storage determines capacity. Deleting a capsule from the Vault removes its local media after confirmation.").font(.footnote)
+        }.task {
+            let roots = [store.root, store.root.deletingLastPathComponent().appendingPathComponent("Drafts")]
+            let bytes = await Task.detached(priority: .utility) {
+                roots.reduce(Int64(0)) { total, root in
+                    let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey])
+                    var size = total
+                    while let file = files?.nextObject() as? URL {
+                        if let value = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]), value.isRegularFile == true {
+                            size += Int64(value.fileSize ?? 0)
+                        }
+                    }
+                    return size
+                }
+            }.value
+            storage = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+        }
+    }
 }
