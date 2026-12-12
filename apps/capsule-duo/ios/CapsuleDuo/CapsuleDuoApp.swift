@@ -158,6 +158,10 @@ enum CapsuleSelfTest {
                 guard fm.fileExists(atPath: record.path) else { throw CapsuleFileError.unreadable }
                 pass("Failed seal preserves original recording")
             }
+            let fileChecks = try await Task.detached(priority: .utility) {
+                try CloudBackup.testFileBackup(at: root.appendingPathComponent("backup-fixtures"))
+            }.value
+            for check in fileChecks { pass(check) }
             receiver.delete(imported)
             guard receiver.capsules.isEmpty, !fm.fileExists(atPath: receiver.folder(for: imported.id).path) else { throw CapsuleFileError.unreadable }
             pass("Deletion removes local manifest and files")

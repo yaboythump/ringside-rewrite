@@ -63,10 +63,10 @@ final class CloudBackup: ObservableObject {
         let restored = await Self.fileWork.perform {
             Self.restore(from: root, into: localRoot, skipping: local)
         }
-        if restored > 0 { store.load() }
-        status = .upToDate
+        if restored.restored > 0 { store.load() }
+        status = restored.incomplete > 0 ? .failed("Some memories couldn’t be restored. Their backup files were preserved; try again.") : .upToDate
         refreshWidgets()
-        return restored
+        return restored.restored
     }
 
     func backUpNow() async {
@@ -85,6 +85,7 @@ final class CloudBackup: ObservableObject {
     private func connect(restoring: Bool) async {
         guard enabled else { status = .off; return }
         if restoring { await restoreNow() }
+        if case .failed = status { return }
         await backUpNow()
     }
 
@@ -202,11 +203,11 @@ final class CloudBackup: ObservableObject {
     }
 
     /// Downloads capsules from iCloud (waiting up to a minute) and copies them into the app.
-    nonisolated private static func restore(from root: URL, into localRoot: URL, skipping local: Set<String>) -> Int {
+    nonisolated private static func restore(from root: URL, into localRoot: URL, skipping local: Set<String>) -> (restored: Int, incomplete: Int) {
         let fm = FileManager.default
-        guard let folders = try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) else { return 0 }
+        guard let folders = try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) else { return (0, 1) }
         let missing = folders.filter { UUID(uuidString: $0.lastPathComponent) != nil && !local.contains($0.lastPathComponent) }
-        guard !missing.isEmpty else { return 0 }
+        guard !missing.isEmpty else { return (0, 0) }
 
         func realFiles(in folder: URL) -> [URL] {
             let names = (try? fm.contentsOfDirectory(atPath: folder.path)) ?? []
@@ -223,6 +224,7 @@ final class CloudBackup: ObservableObject {
             for file in realFiles(in: folder) { try? fm.startDownloadingUbiquitousItem(at: file) }
         }
         var restored = 0
+        var invalid = 0
         var pending = missing
         let deadline = Date().addingTimeInterval(60)
         while !pending.isEmpty && Date() < deadline {
@@ -231,16 +233,64 @@ final class CloudBackup: ObservableObject {
                 let ready = !files.isEmpty && files.allSatisfy { fm.fileExists(atPath: $0.path) }
                     && files.contains { $0.lastPathComponent == "capsule.json" }
                 guard ready else { return true }
-                let destination = localRoot.appendingPathComponent(folder.lastPathComponent, isDirectory: true)
-                var coordinatorError: NSError?
-                NSFileCoordinator().coordinate(readingItemAt: folder, options: [], error: &coordinatorError) { url in
-                    if (try? fm.copyItem(at: url, to: destination)) != nil { restored += 1 }
+                guard let data = try? Data(contentsOf: folder.appendingPathComponent("capsule.json")),
+                      data.count <= 1_048_576,
+                      let capsule = try? JSONDecoder.capsule.decode(Capsule.self, from: data),
+                      capsule.id.uuidString == folder.lastPathComponent,
+                      (0...8).contains(capsule.photoCount), capsule.duration.isFinite, capsule.duration >= 0 else {
+                    invalid += 1; return false
                 }
+                var required = Set(["capsule.json"] + (0..<capsule.photoCount).map { "photo-\($0).jpg" })
+                if capsule.isWritten != true { required.insert(capsule.hasVideo ? "video.mov" : "voice.m4a") }
+                let names = Set(files.map(\.lastPathComponent))
+                guard required.isSubset(of: names) else { invalid += 1; return false }
+                let destination = localRoot.appendingPathComponent(folder.lastPathComponent, isDirectory: true)
+                let staging = localRoot.appendingPathComponent(".restore-\(UUID().uuidString)", isDirectory: true)
+                var coordinatorError: NSError?
+                var copied = false
+                NSFileCoordinator().coordinate(readingItemAt: folder, options: [], error: &coordinatorError) { url in
+                    do {
+                        try fm.copyItem(at: url, to: staging)
+                        for file in (try fm.contentsOfDirectory(at: staging, includingPropertiesForKeys: nil)) {
+                            try fm.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: file.path)
+                        }
+                        try fm.moveItem(at: staging, to: destination)
+                        copied = true
+                    } catch { try? fm.removeItem(at: staging) }
+                }
+                if copied && coordinatorError == nil { restored += 1 } else { invalid += 1 }
                 return false
             }
             if !pending.isEmpty { Thread.sleep(forTimeInterval: 1) }
         }
-        return restored
+        return (restored, invalid + pending.count)
+    }
+
+    /// Exercises the actual copy/restore code on isolated local fixture folders.
+    nonisolated static func testFileBackup(at root: URL) throws -> [String] {
+        let fm = FileManager.default
+        let source = root.appendingPathComponent("source")
+        let cloud = root.appendingPathComponent("backup")
+        let restored = root.appendingPathComponent("restored")
+        for folder in [source, cloud, restored] { try fm.createDirectory(at: folder, withIntermediateDirectories: true) }
+        var capsule = Capsule(id: UUID(), title: "Backup fixture", note: "Keep this memory", createdAt: Date(), lock: .date(.distantFuture), openedAt: nil, duration: 0, photoCount: 0)
+        capsule.isWritten = true
+        let folder = source.appendingPathComponent(capsule.id.uuidString)
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        try JSONEncoder.capsule.encode(capsule).write(to: folder.appendingPathComponent("capsule.json"))
+        guard copy(folder: folder, into: cloud) else { throw CapsuleFileError.unreadable }
+        let result = restore(from: cloud, into: restored, skipping: [])
+        let manifest = restored.appendingPathComponent(capsule.id.uuidString).appendingPathComponent("capsule.json")
+        guard result.restored == 1, result.incomplete == 0,
+              try JSONDecoder.capsule.decode(Capsule.self, from: Data(contentsOf: manifest)).note == capsule.note else { throw CapsuleFileError.unreadable }
+        let damaged = cloud.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: damaged, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: damaged.appendingPathComponent("capsule.json"))
+        let damagedResult = restore(from: cloud, into: restored, skipping: [capsule.id.uuidString])
+        guard damagedResult.restored == 0, damagedResult.incomplete == 1,
+              fm.fileExists(atPath: damaged.path), !fm.fileExists(atPath: restored.appendingPathComponent(damaged.lastPathComponent).path) else { throw CapsuleFileError.unreadable }
+        guard coordinatedRemove(cloud.appendingPathComponent(capsule.id.uuidString)), fm.fileExists(atPath: manifest.path) else { throw CapsuleFileError.unreadable }
+        return ["Local backup-file copy and staged restore preserve content", "Corrupt backup manifest rejected; original backup preserved", "Backup deletion leaves restored local memory intact"]
     }
 }
 
