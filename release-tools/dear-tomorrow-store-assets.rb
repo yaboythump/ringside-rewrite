@@ -69,8 +69,19 @@ begin
   if info
     begin
       declaration=api.call('GET',"appInfos/#{info['id']}/ageRatingDeclaration")
-      report[:age_rating_declaration]=declaration['attributes']
-      report[:age_rating]=info.dig('attributes','appStoreAgeRating')
+      # Private file exchange is disclosed as messaging; there is no public feed.
+      age={advertising:false,gambling:false,healthOrWellnessTopics:false,lootBox:false,
+           messagingAndChat:true,parentalControls:false,ageAssurance:false,socialMedia:false,
+           socialMediaAgeRestricted:false,sharedLocation:false,datingAndRelationships:false,
+           unrestrictedWebAccess:false,userGeneratedContent:false,kidsAgeBand:nil}
+      %w[alcoholTobaccoOrDrugUseOrReferences contests gamblingSimulated gunsOrOtherWeapons
+         medicalOrTreatmentInformation profanityOrCrudeHumor sexualContentGraphicAndNudity
+         sexualContentOrNudity horrorOrFearThemes matureOrSuggestiveThemes violenceCartoonOrFantasy
+         violenceRealisticProlongedGraphicOrSadistic violenceRealistic].each { |field| age[field]='NONE' }
+      api.call('PATCH',"ageRatingDeclarations/#{declaration['id']}",{type:'ageRatingDeclarations',id:declaration['id'],attributes:age})
+      report[:age_rating_declaration]=api.call('GET',"appInfos/#{info['id']}/ageRatingDeclaration")['attributes']
+      report[:age_rating]=api.call('GET',"appInfos/#{info['id']}").dig('attributes','appStoreAgeRating')
+      report[:updated] << 'Age questionnaire: private file messaging, no public content feed or objectionable built-in material'
     rescue => e
       report[:blocked] << "Age-rating verification: #{e.message}"
     end

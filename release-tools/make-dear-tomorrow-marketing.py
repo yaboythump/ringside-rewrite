@@ -3,7 +3,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 import argparse, base64, json, subprocess, struct
 import cairosvg
-parser=argparse.ArgumentParser();parser.add_argument('screens');parser.add_argument('output');args=parser.parse_args()
+parser=argparse.ArgumentParser();parser.add_argument('screens');parser.add_argument('output');parser.add_argument('--branding-only',action='store_true');args=parser.parse_args()
 screens=Path(args.screens);out=Path(args.output);out.mkdir(parents=True,exist_ok=True)
 base=Path(__file__).resolve().parents[1]/'apps/capsule-duo/ios/CapsuleDuo/Assets.xcassets'
 def data(path):return 'data:image/png;base64,'+base64.b64encode(path.read_bytes()).decode()
@@ -39,11 +39,16 @@ def render(name,w,h,headline,sub,screen=None,wide=False):
    body+=f'<image href="{data(screen)}" x="{fx}" y="{fy}" width="{fw}" height="{fh}" preserveAspectRatio="xMidYMid meet"/>'
    body+=text(w/2,h-75,'Actual app screen · Sample memories',23,'#c2b3ce',anchor='middle')
   else:
-   body+=f'<image href="{icon}" x="{w*.18}" y="{top+50}" width="{w*.64}" height="{w*.64}"/>'
+   body+=f'<defs><clipPath id="brandIcon"><rect x="{w*.18}" y="{top+50}" width="{w*.64}" height="{w*.64}" rx="{w*.12}"/></clipPath></defs>'
+   body+=f'<image href="{icon}" x="{w*.18}" y="{top+50}" width="{w*.64}" height="{w*.64}" clip-path="url(#brandIcon)"/>'
    body+=text(w/2,h-190,'Coming to iPhone',34,'#e4c997',anchor='middle')
    body+=text(w/2,h-100,'CTNETWORK STUDIOS',22,'#d9cfe1',anchor='middle')
  svg=f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{w}" height="{h}"><defs><linearGradient id="shade" x2="0" y2="1"><stop stop-color="#160c25" stop-opacity=".2"/><stop offset="1" stop-color="#160c25" stop-opacity=".9"/></linearGradient></defs>{body}</svg>'
  path=out/(name+'.png');cairosvg.svg2png(bytestring=svg.encode(),write_to=str(path));return path
+
+if args.branding_only:
+ render('launch-artwork',1080,1920,['Your memories.','Yours forever.'],['A little piece of today,','waiting for tomorrow.'])
+ raise SystemExit(0)
 
 def pick(*names):
  for n in names:
