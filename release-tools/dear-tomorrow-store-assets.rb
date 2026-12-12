@@ -5,6 +5,7 @@ require 'json'
 require 'net/http'
 require 'uri'
 require 'digest'
+require 'date'
 root = File.expand_path('..', __dir__)
 listing = JSON.parse(File.read(File.join(root, 'apps/capsule-duo/release/listing.json')))
 config = JSON.parse(File.read(File.join(root, 'release-assets/dear-tomorrow/build.json')))
@@ -32,6 +33,26 @@ report={updated:[],screenshots:[],blocked:[]}
 begin
   app=api.call('GET','apps/6840224189')
   raise 'App identity mismatch' unless app.dig('attributes','bundleId')=='com.ctnetworkstudios.capsuleduo'
+  report[:content_rights_declaration]=app.dig('attributes','contentRightsDeclaration')
+  begin
+    schedule=api.call('GET',"apps/#{app['id']}/appPriceSchedule")
+    base=api.call('GET',"appPriceSchedules/#{schedule['id']}/baseTerritory")
+    prices=api.call('GET',"appPriceSchedules/#{schedule['id']}/manualPrices?limit=200")
+    today=Date.today.iso8601
+    current=prices.find do |p|
+      a=p.fetch('attributes')
+      p.dig('relationships','territory','data','id')=='USA' && (a['startDate'].nil? || a['startDate']<=today) && (a['endDate'].nil? || a['endDate']>today)
+    end
+    if current
+      point=api.call('GET',"appPricePoints/#{current.dig('relationships','appPricePoint','data','id')}")
+      report[:pricing]={base_territory:base['id'],us_customer_price:point.dig('attributes','customerPrice'),verified_499:point.dig('attributes','customerPrice').to_s=='4.99'}
+      report[:blocked] << 'US current price is not $4.99' unless report[:pricing][:verified_499]
+    else
+      report[:blocked] << 'Current US manual price was not found; verify price schedule in App Store Connect'
+    end
+  rescue => e
+    report[:blocked] << "Pricing verification: #{e.message}"
+  end
   versions=api.call('GET',"apps/#{app['id']}/appStoreVersions?filter[platform]=IOS")
   version=versions.find { |v| v.dig('attributes','versionString')=='1.0' } or raise 'Existing version 1.0 missing'
   build=api.call('GET',"builds/#{config.fetch('build_id')}")
@@ -46,6 +67,13 @@ begin
   report[:updated] << 'English listing and functional support/marketing URLs'
   info=api.call('GET',"apps/#{app['id']}/appInfos").find { |v| v.dig('attributes','appStoreState')=='PREPARE_FOR_SUBMISSION' }
   if info
+    begin
+      declaration=api.call('GET',"appInfos/#{info['id']}/ageRatingDeclaration")
+      report[:age_rating_declaration]=declaration['attributes']
+      report[:age_rating]=info.dig('attributes','appStoreAgeRating')
+    rescue => e
+      report[:blocked] << "Age-rating verification: #{e.message}"
+    end
     il=api.call('GET',"appInfos/#{info['id']}/appInfoLocalizations").find { |v| v.dig('attributes','locale')=='en-US' }
     if il
       attrs={subtitle:listing['subtitle'],privacyPolicyUrl:listing['privacyURL']}

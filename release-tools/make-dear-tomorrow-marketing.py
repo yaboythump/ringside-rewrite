@@ -19,8 +19,10 @@ def render(name,w,h,headline,sub,screen=None,wide=False):
   for i,line in enumerate(headline): body+=text(95,440+i*90,line,74,'#f7f2e7',True)
   for i,line in enumerate(sub):body+=text(95,705+i*48,line,31,'#d9cfe1')
   if screen:
-   body+='<rect x="1274" y="60" width="554" height="960" rx="44" fill="#0c0715" stroke="#e4c997" stroke-width="2"/>'
-   body+=f'<image href="{data(screen)}" x="1292" y="78" width="518" height="924" preserveAspectRatio="xMidYMid meet"/>'
+   iw,ih=struct.unpack('>II',screen.read_bytes()[16:24])
+   fw=min(518,924*iw/ih);fh=fw*ih/iw;fx=1551-fw/2;fy=(h-fh)/2
+   body+=f'<rect x="{fx-18}" y="{fy-18}" width="{fw+36}" height="{fh+36}" rx="44" fill="#0c0715" stroke="#e4c997" stroke-width="2"/>'
+   body+=f'<image href="{data(screen)}" x="{fx}" y="{fy}" width="{fw}" height="{fh}" preserveAspectRatio="xMidYMid meet"/>'
   else:body+=f'<image href="{icon}" x="1220" y="235" width="550" height="550"/>'
   body+=text(95,h-68,'CTNETWORK STUDIOS  ·  COMING TO IPHONE',22,'#e4c997')
  else:
