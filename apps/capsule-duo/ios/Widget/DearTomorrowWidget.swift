@@ -53,7 +53,7 @@ struct CountdownView: View {
         guard let days else { return "" }
         switch days {
         case 0: return "Lands today"
-        case 1: return "Lands tomorrow"
+        case 1: return "Less than a day to go"
         default: return "\(days) days to go"
         }
     }

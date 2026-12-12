@@ -43,6 +43,8 @@ struct ShelfView: View {
     @State private var composePrompt: String?
     @State private var importError: String?
     @State private var destination = "Home"
+    @State private var vaultFilter = "All"
+    @State private var searchText = ""
     @AppStorage("dearTomorrowName") private var displayName = ""
     @State private var profile = false
     @State private var selected: UUID?
@@ -265,7 +267,18 @@ struct ShelfView: View {
         VStack(alignment: .leading, spacing: 16) {
             Text(destination == "Vault" ? "My Vault" : "Upcoming Deliveries")
                 .font(.system(size: 32, design: .serif)).foregroundStyle(Palette.gold)
-            let items = destination == "Vault" ? store.capsules : store.capsules.filter { !$0.isOpened }
+            if destination == "Vault" {
+                Picker("Memory status", selection: $vaultFilter) {
+                    ForEach(["All", "Sealed", "Opened"], id: \.self) { Text($0) }
+                }.pickerStyle(.segmented)
+                TextField("Search capsule titles", text: $searchText)
+                    .textFieldStyle(.roundedBorder).accessibilityLabel("Search capsule titles")
+            }
+            let base = destination == "Vault" ? store.capsules : store.capsules.filter { !$0.isOpened }
+            let items = base.filter { capsule in
+                (destination != "Vault" || vaultFilter == "All" || (vaultFilter == "Opened" ? capsule.isOpened : !capsule.isOpened))
+                && (searchText.isEmpty || capsule.displayTitle.localizedCaseInsensitiveContains(searchText))
+            }
             if items.isEmpty { Text("No messages yet").foregroundStyle(Palette.muted) }
             rows(items, now: now)
         }
@@ -399,6 +412,7 @@ struct AboutView: View {
                 }
                 BackupSettings()
                 NotificationSettings()
+                StorageSettings()
                 RitualSettings()
                 LockSettings()
                 Section("How it works") {

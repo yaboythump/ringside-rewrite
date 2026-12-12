@@ -38,6 +38,7 @@ final class VoiceRecorder: ObservableObject {
             let recorder = try AVAudioRecorder(url: url, settings: settings)
             recorder.isMeteringEnabled = true
             guard recorder.record(forDuration: Self.maxLength) else { state = .failed; return }
+            try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: url.path)
             self.recorder = recorder
             fileURL = url
             elapsed = 0
@@ -86,6 +87,7 @@ final class VoiceRecorder: ObservableObject {
         meterTask = nil
         recorder?.stop()
         recorder = nil
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         if let fileURL { try? FileManager.default.removeItem(at: fileURL) }
         fileURL = nil
         elapsed = 0

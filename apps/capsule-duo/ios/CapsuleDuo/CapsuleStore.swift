@@ -233,9 +233,9 @@ final class CapsuleStore: ObservableObject {
     }
 
     func delete(_ capsule: Capsule) {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [capsule.id.uuidString])
         do { try FileManager.default.removeItem(at: folder(for: capsule.id)) }
         catch { storageError = "Couldn’t delete this capsule. Please try again."; return }
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [capsule.id.uuidString])
         capsules.removeAll { $0.id == capsule.id }
         onChange?(capsule.id, true)
     }
@@ -329,7 +329,7 @@ enum CapsuleFormat {
             return years >= 2 ? "Opens in \(Int(years)) years" : "Opens in over a year"
         }
         if days >= 2 { return "Opens in \(days) days" }
-        if days == 1 { return "Opens tomorrow" }
+        if days == 1 { return "Opens in 1 day" }
         let hours = Int(seconds / 3600)
         if hours >= 1 { return "Opens in \(hours) hour\(hours == 1 ? "" : "s")" }
         let minutes = max(1, Int(seconds / 60))

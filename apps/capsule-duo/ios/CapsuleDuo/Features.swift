@@ -450,3 +450,30 @@ struct NotificationSettings: View {
         status = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional ? "Enabled" : "Not enabled"
     }
 }
+
+
+struct StorageSettings: View {
+    @EnvironmentObject private var store: CapsuleStore
+    @State private var storage = "Calculating…"
+    var body: some View {
+        Section("Device storage") {
+            LabeledContent("Capsules and drafts", value: storage)
+            Text("There is no capsule-count limit. Available device storage determines capacity. Deleting a capsule from the Vault removes its local media after confirmation.").font(.footnote)
+        }.task {
+            let roots = [store.root, store.root.deletingLastPathComponent().appendingPathComponent("Drafts")]
+            let bytes = await Task.detached(priority: .utility) {
+                roots.reduce(Int64(0)) { total, root in
+                    let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey])
+                    var size = total
+                    while let file = files?.nextObject() as? URL {
+                        if let value = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]), value.isRegularFile == true {
+                            size += Int64(value.fileSize ?? 0)
+                        }
+                    }
+                    return size
+                }
+            }.value
+            storage = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+        }
+    }
+}

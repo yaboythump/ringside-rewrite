@@ -20,7 +20,34 @@ Create voice, video or written messages with photos; choose a date or an "Open w
 - [ ] Verify notification timing, expired capsules and date changes; iCloud backup, restore and deletion; widget refresh.
 - [ ] Verify saved capsules survive upgrade from build 29.1 without migration loss.
 - [ ] Confirm accurate privacy policy and support URLs, App Store privacy questionnaire, age rating, screenshots and listing metadata.
-- [ ] Confirm product pricing with owner; no purchase or subscription promises until implemented and tested.
+- [x] Owner model: $4.99 USD one-time App Store download; no free tier, subscription, ads, IAP or account. Apple price schedule configured with automatic international equivalents.
+- [ ] Account holder completes banking and W-9; Paid Apps Agreement currently pending user info.
 - [ ] Signed release candidate accepted in App Store Connect, internal TestFlight reviewed by owner; submit for review only after gates pass.
 
 Bundle ID remains `com.ctnetworkstudios.capsuleduo`; do not create a new app record or modify existing capsule format. Feature branches matching `feature/capsule-duo*` run archive and simulator checks; merging to main automatically builds and uploads a private TestFlight beta. A successful archive is not a substitute for device testing.
+
+
+## Version 1.0 implementation update
+
+The existing app now includes letter/photo capsules without audio, persistent local drafts,
+streamed shared-file exports, bounded and validated imports, generic private reminders,
+privacy-safe widget summaries, app-switcher protection above modal screens, title search
+and Vault filters, local storage reporting, and the approved purple/gold visual direction
+with production sunrise and envelope assets. Original bundle, iCloud container, app group
+and saved capsule format are preserved; the optional `isWritten` field is backward compatible.
+
+Support: Ctwonderworks@gmail.com. Product/support/privacy/terms source is in `website/`.
+The deployed server-address URLs are recorded in `release/listing.json`; branded-domain
+routing is still outstanding. Apple rejected the exact proposed store name as already used.
+Do not claim the listing name is reserved or release-ready.
+
+The Mac workflow runs the production package parser against malformed input and legacy JSON.
+It also launches an isolated simulator lifecycle test and captures genuine app screens on
+Duo and standard iPhone simulators. Only `VALID` processing plus verified internal Me group
+availability qualifies as a confirmed TestFlight upload. App Store listing changes remain
+drafts with manual release control. No review submission or public launch is authorized.
+
+A physical device is still required to validate real recording/camera permissions, biometrics,
+Messages/AirDrop, notification delivery, signed widgets, iCloud upload and restoration after
+reinstall/on another device, and upgrading real saved memories from beta 29.1. Simulator
+fixture roundtrips are not a substitute for those tests.
