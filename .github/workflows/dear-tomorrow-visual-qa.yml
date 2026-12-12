@@ -37,6 +37,7 @@ jobs:
           dev="$(xcrun simctl create "Dear Tomorrow Small QA $GITHUB_RUN_ID" "$device_type" "$runtime")"
           cleanup() { xcrun simctl shutdown "$dev" >/dev/null 2>&1 || true; xcrun simctl delete "$dev" >/dev/null 2>&1 || true; }
           trap cleanup EXIT
+          sips -z 1024 1024 apps/capsule-duo/ios/CapsuleDuo/Assets.xcassets/AppIcon.appiconset/AppIcon.png >/dev/null
           xcodebuild -project apps/capsule-duo/ios/CapsuleDuo.xcodeproj -scheme CapsuleDuo -configuration Debug -sdk iphonesimulator -destination "id=$dev" -derivedDataPath "$RUNNER_TEMP/small-build" CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/small-shots/build.log" 2>&1
           app="$RUNNER_TEMP/small-build/Build/Products/Debug-iphonesimulator/CapsuleDuo.app"
           xcrun simctl boot "$dev" || true
