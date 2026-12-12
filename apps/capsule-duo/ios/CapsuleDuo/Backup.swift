@@ -20,6 +20,7 @@ final class CloudBackup: ObservableObject {
 
     private weak var store: CapsuleStore?
     private var root: URL?
+    private var cloudIdentity: NSObject?
     private var started = false
     private static let fileWork = BackupFileWork()
     private let pendingDeletionKey = "iCloudPendingCapsuleDeletions"
@@ -33,6 +34,7 @@ final class CloudBackup: ObservableObject {
         self.store = store
         store.onChange = { [weak self] id, deleted in
             guard let self else { return }
+            if deleted { self.queueDeletion(id) }
             Task { await self.changed(id: id, deleted: deleted) }
         }
         refreshWidgets()
@@ -88,11 +90,7 @@ final class CloudBackup: ObservableObject {
 
     private func changed(id: UUID, deleted: Bool) async {
         refreshWidgets()
-        if deleted {
-            var pending = Set(UserDefaults.standard.stringArray(forKey: pendingDeletionKey) ?? [])
-            pending.insert(id.uuidString)
-            UserDefaults.standard.set(Array(pending), forKey: pendingDeletionKey)
-        }
+        if deleted { queueDeletion(id) }
         guard await prepare(), let root, let store else { return }
         guard await flushDeletions(in: root) else { return }
         let folder = store.folder(for: id)
@@ -100,6 +98,12 @@ final class CloudBackup: ObservableObject {
             let success = await Self.fileWork.perform { Self.copy(folder: folder, into: root) }
             if success { markBackedUp() } else { status = .failed("Backup incomplete. Try again.") }
         }
+    }
+
+    private func queueDeletion(_ id: UUID) {
+        var pending = Set(UserDefaults.standard.stringArray(forKey: pendingDeletionKey) ?? [])
+        pending.insert(id.uuidString)
+        UserDefaults.standard.set(Array(pending), forKey: pendingDeletionKey)
     }
 
     private func flushDeletions(in root: URL) async -> Bool {
@@ -124,7 +128,8 @@ final class CloudBackup: ObservableObject {
         return false
         #else
         if ProcessInfo.processInfo.arguments.contains("-CapsuleDemo") { status = .unavailable; return false }
-        guard FileManager.default.ubiquityIdentityToken != nil else { root = nil; status = .unavailable; return false }
+        guard let identity = FileManager.default.ubiquityIdentityToken as? NSObject else { root = nil; cloudIdentity = nil; status = .unavailable; return false }
+        if cloudIdentity?.isEqual(identity) != true { root = nil; cloudIdentity = identity }
         if let root { return FileManager.default.fileExists(atPath: root.path) }
         let id = Self.containerID
         let found = await Self.fileWork.perform { () -> URL? in

@@ -92,21 +92,49 @@ extension CapsuleStore {
         copy.originID = capsule.originID ?? capsule.id
         let manifest = try JSONEncoder.capsule.encode(copy)
 
-        var files: [(String, Data)] = []
-        let media = mediaURL(for: capsule)
-        if let data = try? Data(contentsOf: media) { files.append((media.lastPathComponent, data)) }
-        for url in photoURLs(for: capsule) {
-            if let data = try? Data(contentsOf: url) { files.append((url.lastPathComponent, data)) }
+        let fm = FileManager.default
+        var files: [(String, URL)] = []
+        if capsule.isWritten != true {
+            let media = mediaURL(for: capsule)
+            guard fm.fileExists(atPath: media.path) else { throw CapsuleFileError.unreadable }
+            files.append((media.lastPathComponent, media))
         }
-
-        let who = capsule.recipient.map { "For \($0)" } ?? "Dear Tomorrow capsule"
-        let safe = who.components(separatedBy: CharacterSet(charactersIn: "/\\:?%*|\"<>")).joined()
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Outbox-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for photo in photoURLs(for: capsule) {
+            guard fm.fileExists(atPath: photo.path) else { throw CapsuleFileError.unreadable }
+            files.append((photo.lastPathComponent, photo))
+        }
+        let sizes = try files.map { try $0.1.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? CapsulePackage.maximumBytes }
+        let total = sizes.reduce(manifest.count + 1024, +)
+        guard total <= CapsulePackage.maximumBytes else { throw CapsuleFileError.unreadable }
+        let who = capsule.recipient.map { "For \($0)" } ?? "Dear Tomorrow shared capsule"
+        let safe = String(who.components(separatedBy: CharacterSet(charactersIn: "/\\:?%*|\"<>")).joined().prefix(40))
+        let folder = fm.temporaryDirectory.appendingPathComponent("Outbox-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
+        var committed = false
+        defer { if !committed { try? fm.removeItem(at: folder) } }
         let url = folder.appendingPathComponent("\(safe).dtcapsule")
-        let package = CapsulePackage.pack(manifest: manifest, files: files)
-        guard package.count <= CapsulePackage.maximumBytes else { throw CapsuleFileError.unreadable }
-        try package.write(to: url, options: [.atomic, .completeFileProtection])
+        guard fm.createFile(atPath: url.path, contents: nil, attributes: [.protectionKey: FileProtectionType.complete]) else { throw CapsuleFileError.unreadable }
+        let output = try FileHandle(forWritingTo: url)
+        defer { try? output.close() }
+        func number<T: FixedWidthInteger>(_ value: T) throws {
+            let bytes = withUnsafeBytes(of: value.bigEndian) { Data($0) }
+            try output.write(contentsOf: bytes)
+        }
+        try output.write(contentsOf: Data("DTCAPSULE1".utf8))
+        try number(UInt32(manifest.count))
+        try output.write(contentsOf: manifest)
+        try number(UInt32(files.count))
+        for (index, file) in files.enumerated() {
+            let name = Data(file.0.utf8)
+            try number(UInt16(name.count))
+            try output.write(contentsOf: name)
+            try number(UInt64(sizes[index]))
+            let input = try FileHandle(forReadingFrom: file.1)
+            defer { try? input.close() }
+            while let chunk = try input.read(upToCount: 1_048_576), !chunk.isEmpty { try output.write(contentsOf: chunk) }
+        }
+        try output.synchronize()
+        committed = true
         return url
     }
 
