@@ -137,8 +137,10 @@ enum CapsuleSelfTest {
             let duplicate = try await receiver.importCapsule(from: exported)
             guard duplicate.id == imported.id, receiver.capsules.count == 1 else { throw CapsuleFileError.unreadable }
             pass("Duplicate import does not create a second memory")
+            DebugSnapshot.mark("Preparing trailing-data fixture")
             let damaged = root.appendingPathComponent("damaged.dtcapsule")
             try (Data(contentsOf: exported) + Data([0])).write(to: damaged)
+            DebugSnapshot.mark("Importing trailing-data fixture")
             do { _ = try await receiver.importCapsule(from: damaged); throw TestFailure.acceptedDamagedFile }
             catch TestFailure.acceptedDamagedFile { throw TestFailure.acceptedDamagedFile }
             catch { pass("Trailing-data package rejected without modifying Vault") }
@@ -173,6 +175,18 @@ enum CapsuleSelfTest {
                 try CloudBackup.testFileBackup(at: root.appendingPathComponent("backup-fixtures"))
             }.value
             for check in fileChecks { pass(check) }
+            let now = Date()
+            let nextDate = now.addingTimeInterval(60)
+            let laterDate = now.addingTimeInterval(120)
+            let widget = WidgetSummary(nextTitle: "Your next memory", nextDate: nextDate, nextFrom: nil, readyCount: 1, sealedCount: 2, upcomingDates: [nextDate, laterDate])
+            guard widget.readyCount(at: now) == 1,
+                  widget.readyCount(at: nextDate) == 2,
+                  widget.readyCount(at: laterDate) == 3,
+                  widget.nextDate(at: nextDate) == laterDate else { throw CapsuleFileError.unreadable }
+            pass("Widget counts multiple arrivals and advances the next countdown")
+            let oldWidget = Data("{\"readyCount\":1,\"sealedCount\":0}".utf8)
+            guard try JSONDecoder().decode(WidgetSummary.self, from: oldWidget).readyCount(at: now) == 1 else { throw CapsuleFileError.unreadable }
+            pass("Legacy widget summary remains readable")
             receiver.delete(imported)
             guard receiver.capsules.isEmpty, !fm.fileExists(atPath: receiver.folder(for: imported.id).path) else { throw CapsuleFileError.unreadable }
             pass("Deletion removes local manifest and files")

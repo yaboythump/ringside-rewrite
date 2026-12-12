@@ -144,9 +144,11 @@ extension CapsuleStore {
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? Int.max
         guard size <= CapsulePackage.maximumBytes else { throw CapsuleFileError.unreadable }
+        DebugSnapshot.mark("Parsing package: \(url.lastPathComponent)")
         let (manifest, files) = try await Task.detached(priority: .userInitiated) {
             try CapsulePackage.unpack(Data(contentsOf: url, options: .mappedIfSafe))
         }.value
+        DebugSnapshot.mark("Package parsed: \(url.lastPathComponent)")
         guard var incoming = try? JSONDecoder.capsule.decode(Capsule.self, from: manifest),
               incoming.duration.isFinite, incoming.duration >= 0 else {
             throw CapsuleFileError.unreadable

@@ -25,8 +25,12 @@ struct CountdownProvider: TimelineProvider {
             let date = day == 0 ? now : Calendar.current.date(byAdding: .day, value: day, to: start) ?? now
             entries.append(CountdownEntry(date: date, summary: summary))
         }
+        for date in summary?.upcomingDates ?? [] where date > now && date < start.addingTimeInterval(7 * 86_400) {
+            entries.append(CountdownEntry(date: date, summary: summary))
+        }
+        entries.sort { $0.date < $1.date }
         var refresh = Calendar.current.date(byAdding: .day, value: 7, to: start) ?? now.addingTimeInterval(86_400)
-        if let next = summary?.nextDate, next > now, next < refresh { refresh = next }
+        if let next = summary?.nextDate(at: now), next > now, next < refresh { refresh = next }
         completion(Timeline(entries: entries, policy: .after(refresh)))
     }
 }
@@ -46,11 +50,11 @@ struct CountdownView: View {
 
     private var readyCount: Int {
         guard let summary = entry.summary else { return 0 }
-        return summary.readyCount + ((summary.nextDate.map { $0 <= entry.date } ?? false) ? 1 : 0)
+        return summary.readyCount(at: entry.date)
     }
 
     private var days: Int? {
-        guard let date = entry.summary?.nextDate else { return nil }
+        guard let date = entry.summary?.nextDate(at: entry.date) else { return nil }
         return WidgetSummary.daysUntil(date, from: entry.date)
     }
 

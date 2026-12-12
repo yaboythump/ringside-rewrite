@@ -100,7 +100,9 @@ jobs:
             xcrun simctl terminate "$dev" $bundle >/dev/null 2>&1 || true
             data="$(xcrun simctl get_app_container "$dev" $bundle data)"
             rm -f "$data"/tmp/snapshot-*.png "$data/tmp/layout.txt" "$data/tmp/debug-progress.txt"
-            xcrun simctl launch "$dev" $bundle -CapsuleSnapshot "$@"
+            launch_output="$(xcrun simctl launch "$dev" $bundle -CapsuleSnapshot "$@")" || return 1
+            echo "$launch_output"
+            app_pid="$(printf '%s' "$launch_output" | awk '{print $NF}')"
             for attempt in $(seq 1 45); do
               if [ -s "$data/tmp/snapshot-2.png" ]; then break; fi
               sleep 2
@@ -109,6 +111,8 @@ jobs:
             cat "$data/tmp/debug-progress.txt" 2>/dev/null || true
             if [ ! -s "$data/tmp/snapshot-2.png" ]; then
               xcrun simctl io "$dev" screenshot --display=1 "$RUNNER_TEMP/shots/$name-native.png" || true
+              sample "$app_pid" 2 -file "$RUNNER_TEMP/shots/$name-process-sample.txt" 2>/dev/null || true
+              ps -p "$app_pid" -o pid=,state=,command= || true
               xcrun simctl spawn "$dev" log show --last 2m --predicate 'process == "CapsuleDuo"' --style compact 2>/dev/null | tail -60 || true
               return 1
             fi
@@ -120,14 +124,6 @@ jobs:
               echo "Saved genuine simulator screenshot: $out"
             done
           }
-          run selftest -CapsuleDemo -CapsuleSelfTest
-          data="$(xcrun simctl get_app_container "$dev" $bundle data)"
-          for attempt in $(seq 1 30); do
-            [ -s "$data/tmp/selftest.json" ] && break
-            sleep 2
-          done
-          cp "$data/tmp/selftest.json" "$RUNNER_TEMP/shots/selftest.json"
-          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(json.dumps(d,indent=2)); sys.exit(0 if d["success"] else 1)' "$RUNNER_TEMP/shots/selftest.json" || exit 1
           run shelf -CapsuleDemo
           run sealed -CapsuleDemo -CapsuleSealedDemo
           run opened -CapsuleDemo -CapsuleOpenedDemo
@@ -153,6 +149,14 @@ jobs:
           fi
           run spread -CapsuleDemo -CapsuleLandscape -CapsuleFakeFold
           run spread-opened -CapsuleDemo -CapsuleLandscape -CapsuleFakeFold -CapsuleOpenedDemo
+          run selftest -CapsuleDemo -CapsuleSelfTest
+          data="$(xcrun simctl get_app_container "$dev" $bundle data)"
+          for attempt in $(seq 1 30); do
+            [ -s "$data/tmp/selftest.json" ] && break
+            sleep 2
+          done
+          cp "$data/tmp/selftest.json" "$RUNNER_TEMP/shots/selftest.json"
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(json.dumps(d,indent=2)); sys.exit(0 if d["success"] else 1)' "$RUNNER_TEMP/shots/selftest.json" || exit 1
           xcrun simctl help 2>&1 | grep -iE "hinge|fold|posture|display|unfold" | head -20 || true
           xcrun simctl io help 2>&1 | grep -iE "hinge|fold|posture|display|unfold" | head -20 || true
           xcrun simctl spawn "$dev" log show --last 3m --predicate 'process == "CapsuleDuo"' --style compact 2>/dev/null \

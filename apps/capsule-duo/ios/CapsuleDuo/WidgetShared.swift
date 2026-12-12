@@ -9,6 +9,17 @@ struct WidgetSummary: Codable, Equatable {
     var nextFrom: String?
     var readyCount: Int
     var sealedCount: Int
+    /// Optional for compatibility with summaries written by earlier app builds.
+    var upcomingDates: [Date]? = nil
+
+    func readyCount(at now: Date) -> Int {
+        readyCount + (upcomingDates ?? nextDate.map { [$0] } ?? []).filter { $0 <= now }.count
+    }
+
+    func nextDate(at now: Date) -> Date? {
+        guard let upcomingDates else { return nextDate }
+        return upcomingDates.filter { $0 > now }.min() ?? upcomingDates.max()
+    }
 
     static let groupID = "group.com.ctnetworkstudios.capsuleduo"
 

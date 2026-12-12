@@ -160,7 +160,8 @@ final class CloudBackup: ObservableObject {
         let next = sealed.filter { $0.unlockDate != nil }.min { ($0.unlockDate ?? .distantFuture) < ($1.unlockDate ?? .distantFuture) }
         let ready = store.capsules.filter { !$0.isOpened && $0.unlockDate != nil && $0.canOpen(at: now) }.count
         let summary = WidgetSummary(nextTitle: next == nil ? nil : "Your next memory", nextDate: next?.unlockDate, nextFrom: nil,
-                                    readyCount: ready, sealedCount: sealed.count)
+                                    readyCount: ready, sealedCount: sealed.count,
+                                    upcomingDates: sealed.compactMap(\.unlockDate).sorted())
         if summary.save() { WidgetCenter.shared.reloadAllTimelines() }
     }
 
