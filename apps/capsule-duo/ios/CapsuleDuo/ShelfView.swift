@@ -38,9 +38,12 @@ extension Capsule {
 struct ShelfView: View {
     @EnvironmentObject private var store: CapsuleStore
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var composing = false
-    @State private var composeFocus = "Record"
-    @State private var composePrompt: String?
+    private struct ComposerRequest: Identifiable {
+        let id = UUID()
+        let focus: String
+        var prompt: String? = nil
+    }
+    @State private var composer: ComposerRequest?
     @State private var importError: String?
     @State private var destination = "Home"
     @State private var vaultFilter = "All"
@@ -89,8 +92,8 @@ struct ShelfView: View {
             Button("OK", role: .cancel) { store.storageError = nil }
         } message: { Text(store.storageError ?? "") }
         .tint(Palette.wax)
-        .fullScreenCover(isPresented: $composing) {
-            ComposeView(initialFocus: composeFocus, initialPrompt: composePrompt)
+        .fullScreenCover(item: $composer) { request in
+            ComposeView(initialFocus: request.focus, initialPrompt: request.prompt)
         }
         .onOpenURL { url in
             Task {
@@ -109,9 +112,7 @@ struct ShelfView: View {
             Text(importError ?? "")
         }
         .onReceive(NotificationCenter.default.publisher(for: .dearTomorrowRitual)) { _ in
-            composePrompt = Prompts.ritual
-            composeFocus = "Record"
-            composing = true
+            composer = ComposerRequest(focus: "Record", prompt: Prompts.ritual)
         }
         .sheet(isPresented: $showingAbout) { AboutView() }
         .fullScreenCover(isPresented: $showingWelcome) {
@@ -223,9 +224,7 @@ struct ShelfView: View {
     }
 
     private func openComposer(_ focus: String) {
-        composePrompt = nil
-        composeFocus = focus
-        composing = true
+        composer = ComposerRequest(focus: focus)
     }
 
     private func actionTile(_ title: String, _ subtitle: String, _ symbol: String, highlighted: Bool = false, action: @escaping () -> Void) -> some View {
@@ -256,10 +255,17 @@ struct ShelfView: View {
                     VStack(spacing: 5) {
                         Image(systemName: ["Home":"house", "Record":"mic", "Write":"pencil", "Scheduled":"calendar", "Vault":"lock.square"][item] ?? "house")
                             .font(.system(size: 23))
-                        Text(item).font(.caption2)
+                        if !typeSize.isAccessibilitySize {
+                            Text(item).font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
+                        }
                     }.foregroundStyle(destination == item ? Palette.gold : Palette.muted)
                     .frame(maxWidth: .infinity, minHeight: 44)
                 }.buttonStyle(.plain)
+                    .accessibilityLabel(item)
+                    .accessibilityAddTraits(destination == item ? .isSelected : [])
+                    .accessibilityShowsLargeContentViewer {
+                        Label(item, systemImage: ["Home":"house", "Record":"mic", "Write":"pencil", "Scheduled":"calendar", "Vault":"lock.square"][item] ?? "house")
+                    }
             }
         }
         .padding(12)
@@ -354,9 +360,9 @@ struct ShelfView: View {
         if args.contains("-CapsuleVault") { destination = "Vault" }
         if args.contains("-CapsuleSettings") { showingAbout = true }
         if args.contains("-CapsuleWelcome") { showingWelcome = true }
-        if args.contains("-CapsuleWrite") { composeFocus = "Write"; composing = true }
+        if args.contains("-CapsuleWrite") { composer = ComposerRequest(focus: "Write") }
         if args.contains("-CapsuleCompose") {
-            composing = true
+            composer = ComposerRequest(focus: "Record")
         } else if args.contains("-CapsuleOpenedDemo") {
             selected = store.capsules.first(where: \.isOpened)?.id
         } else if args.contains("-CapsuleSealedDemo") {
