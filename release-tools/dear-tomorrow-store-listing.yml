@@ -1,0 +1,37 @@
+name: Dear Tomorrow draft store assets
+on:
+  push:
+    branches: [main]
+    paths:
+      - release-assets/dear-tomorrow/**
+      - release-tools/dear-tomorrow-store-assets.rb
+      - .github/workflows/dear-tomorrow-store-listing.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: xcode-27
+    environment: ringside-testflight
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Prepare draft metadata and reviewed screenshot assets
+        env:
+          ASC_PRIVATE_KEY: ${{ secrets.RCC_ASC_PRIVATE_KEY }}
+          ASC_KEY_ID: ${{ secrets.RCC_ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.RCC_ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$(mktemp "$RUNNER_TEMP/dear-tomorrow-key.XXXXXX")"
+          trap 'rm -f -- "$key"' EXIT
+          printf '%s\n' "$ASC_PRIVATE_KEY" > "$key"
+          unset ASC_PRIVATE_KEY
+          ruby -c release-tools/dear-tomorrow-store-assets.rb
+          ruby release-tools/dear-tomorrow-store-assets.rb "$key"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dear-tomorrow-store-assets-status
+          path: ${{ runner.temp }}/dear-tomorrow-store-assets-status.json
