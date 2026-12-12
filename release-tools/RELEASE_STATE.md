@@ -1,6 +1,10 @@
 # Dear Tomorrow 1.0 execution checkpoint
 
-Latest application source: 397aae6f173393866578eff08fe97dbeef833916. Verification run: https://github.com/yaboythump/ringside-rewrite/actions/runs/49009756915. PR 89 remains open; do not merge until required verification passes. No 1.0 TestFlight upload has been confirmed; latest previously verified beta is 0.1 (29.1).
+Application source 397aae6f173393866578eff08fe97dbeef833916 passed archive/parser checks and captured eight Duo screens in run https://github.com/yaboythump/ringside-rewrite/actions/runs/49009756915. Standard simulator tooling then stalled before reporting an app launch; the run was cancelled to retain evidence. Artifact 16633206369 contains the genuine captures. PR 89 remains open; do not merge until required verification passes. No 1.0 TestFlight upload has been confirmed; latest previously verified beta is 0.1 (29.1).
+
+Subsequent source refinement applies purple/gold Settings/profile styling, higher-contrast prompts, letter-first writing with genuine sample text in demo mode, eight-photo creation, neutral sealed-memory wording and accurate local iCloud-folder copy status. The production icon is normalized to opaque 1024×1024 in source. Re-review new native captures before calling design complete.
+
+CI now captures Duo portrait/landscape and lifecycle tests first and checkpoints their artifact before standard setup. Standard/smaller phones prefer the latest configured normal runtime (currently iOS 27.2) instead of the stalled older 27.0 runtime. Simulator commands have bounded waits, explicit stage logs and process diagnostics. The smaller-phone QA workflow runs separately, with actual selected-device receipts and largest-text captures. Preserve the required test gates and distinguish infrastructure failures from app failures.
 
 The process sample in run 48978060918 identifies a real main-thread wait in `CapsuleStore.refreshReminders` -> `UNUserNotificationCenter.removePendingNotificationRequestsWithIdentifiers` -> synchronous XPC. The latest source serializes notification-service work off the main thread and skips real notification APIs in disposable demo sessions. It retains production scheduling and explicit permission handling. This fix still needs runtime verification. Earlier stalled imports were not evidence that the parser itself was hanging.
 

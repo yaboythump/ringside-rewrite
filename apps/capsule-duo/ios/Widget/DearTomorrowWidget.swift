@@ -96,7 +96,7 @@ struct CountdownView: View {
                     Text("Your next memory").font(.system(size: 13)).lineLimit(1)
                     Text(dayLine).font(.system(size: 15, weight: .bold))
                 } else {
-                    Text("Nothing in orbit").font(.system(size: 13))
+                    Text("No upcoming memories").font(.system(size: 13))
                 }
             }
         default:
@@ -134,12 +134,12 @@ struct CountdownView: View {
                     .foregroundStyle(Look.ink)
                     .lineLimit(family == .systemSmall ? 2 : 1)
                 if family != .systemSmall, summary.sealedCount > 1 {
-                    Text("\(summary.sealedCount) capsules in orbit")
+                    Text("\(summary.sealedCount) capsules waiting")
                         .font(.system(size: 11))
                         .foregroundStyle(Look.muted)
                 }
             } else {
-                Text("Nothing in orbit")
+                Text("No upcoming memories")
                     .font(.system(size: 17, weight: .semibold, design: .serif))
                     .foregroundStyle(Look.ink)
                 Text("Record a message for future you.")

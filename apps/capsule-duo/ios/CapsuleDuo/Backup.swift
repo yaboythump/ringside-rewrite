@@ -335,8 +335,8 @@ struct BackupSettings: View {
         case .unavailable: return "Sign in to iCloud in Settings"
         case .working(let text): return text
         case .upToDate:
-            if let date = backup.lastBackup { return "Backed up \(date.formatted(.relative(presentation: .named)))" }
-            return "Up to date"
+            if let date = backup.lastBackup { return "Copied to iCloud folder \(date.formatted(.relative(presentation: .named)))" }
+            return "Local copy ready; iCloud controls upload"
         }
     }
 }

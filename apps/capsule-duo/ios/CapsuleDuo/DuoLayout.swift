@@ -24,8 +24,8 @@ struct CosmicBackground: View {
                 Image("Sunrise")
                     .resizable().scaledToFill()
                     .frame(width: proxy.size.width, height: proxy.size.height)
-                    .clipped().opacity(0.45)
-                RadialGradient(colors: [Palette.gold.opacity(0.32), Palette.nebula.opacity(0.14), .clear],
+                    .clipped().opacity(0.32)
+                RadialGradient(colors: [Palette.gold.opacity(0.14), Palette.nebula.opacity(0.08), .clear],
                                center: UnitPoint(x: 0.5, y: 0.27), startRadius: 0,
                                endRadius: max(proxy.size.width, proxy.size.height) * 0.48)
                 Ellipse()
@@ -162,9 +162,12 @@ struct CapsuleOrb: View {
             }
             .overlay {
                 if let progress {
-                    RoundedRectangle(cornerRadius: size * 0.22)
-                        .trim(from: 0, to: min(1, max(0, progress)))
-                        .stroke(Palette.gold, lineWidth: 2)
+                    ZStack {
+                        RoundedRectangle(cornerRadius: size * 0.22).stroke(Palette.line, lineWidth: 1)
+                        RoundedRectangle(cornerRadius: size * 0.22)
+                            .trim(from: 0, to: min(1, max(0, progress)))
+                            .stroke(Palette.gold, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    }
                 }
             }
             .shadow(color: Palette.gold.opacity(ready ? 0.25 : 0.08), radius: 12)

@@ -68,7 +68,12 @@ struct ShelfView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { navigationBar.background(Palette.paper) }
             .sheet(isPresented: $profile) {
                 NavigationStack {
-                    Form { TextField("Your first name", text: $displayName) }
+                    Form {
+                        TextField("Your first name", text: $displayName, prompt: Text("Your first name").foregroundStyle(Palette.muted))
+                            .listRowBackground(Palette.card)
+                    }
+                        .scrollContentBackground(.hidden).background(CosmicBackground())
+                        .foregroundStyle(Palette.ink).tint(Palette.gold)
                         .navigationTitle("Your profile")
                         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { profile = false } } }
                 }
@@ -268,11 +273,22 @@ struct ShelfView: View {
             Text(destination == "Vault" ? "My Vault" : "Upcoming Deliveries")
                 .font(.system(size: 32, design: .serif)).foregroundStyle(Palette.gold)
             if destination == "Vault" {
-                Picker("Memory status", selection: $vaultFilter) {
-                    ForEach(["All", "Sealed", "Opened"], id: \.self) { Text($0) }
-                }.pickerStyle(.segmented)
-                TextField("Search capsule titles", text: $searchText)
-                    .textFieldStyle(.roundedBorder).accessibilityLabel("Search capsule titles")
+                HStack(spacing: 8) {
+                    ForEach(["All", "Sealed", "Opened"], id: \.self) { filter in
+                        Button { vaultFilter = filter } label: {
+                            Text(filter).font(.subheadline.weight(.medium))
+                                .foregroundStyle(vaultFilter == filter ? Palette.paper : Palette.ink)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .background(RoundedRectangle(cornerRadius: 14).fill(vaultFilter == filter ? Palette.gold : Palette.card))
+                        }.buttonStyle(.plain)
+                            .accessibilityAddTraits(vaultFilter == filter ? .isSelected : [])
+                    }
+                }
+                TextField("Search capsule titles", text: $searchText, prompt: Text("Search capsule titles").foregroundStyle(Palette.muted))
+                    .textFieldStyle(.plain).padding(12).foregroundStyle(Palette.ink)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(Palette.card))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Palette.line))
+                    .accessibilityLabel("Search capsule titles")
             }
             let base = destination == "Vault" ? store.capsules : store.capsules.filter { !$0.isOpened }
             let items = base.filter { capsule in
@@ -398,17 +414,22 @@ struct AboutView: View {
             List {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Dear Tomorrow").font(.system(size: 28, weight: .bold, design: .rounded))
+                        HStack(spacing: 12) {
+                            Image("EnvelopeBrand").resizable().scaledToFit().frame(width: 52, height: 52)
+                                .clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityHidden(true)
+                            Text("Dear Tomorrow").font(.system(.title2, design: .serif).weight(.medium)).foregroundStyle(Palette.gold)
+                        }
                         Text("Your memories. Yours forever. Create voice messages, videos, letters and photo memories for a future date or a meaningful moment.")
                             .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 6)
                 }
-                BackupSettings()
-                NotificationSettings()
-                StorageSettings()
-                RitualSettings()
-                LockSettings()
+                .listRowBackground(Palette.card)
+                BackupSettings().listRowBackground(Palette.card)
+                NotificationSettings().listRowBackground(Palette.card)
+                StorageSettings().listRowBackground(Palette.card)
+                RitualSettings().listRowBackground(Palette.card)
+                LockSettings().listRowBackground(Palette.card)
                 Section("How it works") {
                     Label("Seal a capsule until a date, and you'll get a notification when it unlocks", systemImage: "calendar")
                     Label("Or seal it as “Open when…” and open it when that moment comes", systemImage: "envelope")
@@ -421,26 +442,33 @@ struct AboutView: View {
                     Label("Record a video instead of a voice message", systemImage: "video")
                     Label("Make a capsule for someone else and send it by Messages, AirDrop or email. The recipient opens the shared file in Dear Tomorrow", systemImage: "gift")
                 }
+                .listRowBackground(Palette.card)
                 Section("Support") {
                     Link("Contact CTNETWORK Studios", destination: URL(string: "mailto:Ctwonderworks@gmail.com")!)
                     Text("Include your app version, iPhone model and iOS version. Please don’t send private capsules or recordings.").font(.footnote)
                 }
+                .listRowBackground(Palette.card)
                 Section("Widgets") {
                     Text("Touch and hold your Home Screen, choose Edit, then Add Widget. Search for Dear Tomorrow and choose a countdown. For the Lock Screen, touch and hold it, choose Customize, then tap the widget area.")
                     Text("Widgets show countdowns and counts, without capsule titles or sender names.")
                 }
+                .listRowBackground(Palette.card)
                 Section("Your data") {
                     Text("Your capsules live on this iPhone and, if iCloud backup is on, in your own private iCloud. There's no account and no Dear Tomorrow server. Shared capsule files are readable outside Dear Tomorrow. Share only with people you trust. Dear Tomorrow does not provide hosted future delivery.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
+                .listRowBackground(Palette.card)
                 Section {
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
                     LabeledContent("Build", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "")
                 }
+                .listRowBackground(Palette.card)
             }
-            .navigationTitle("About")
+            .scrollContentBackground(.hidden).background(CosmicBackground())
+            .foregroundStyle(Palette.ink)
+            .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-        }
+        }.tint(Palette.gold)
     }
 }

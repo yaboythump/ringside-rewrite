@@ -171,7 +171,14 @@ struct ComposeView: View {
         }
         .onAppear {
             restoreDraft()
-            if initialFocus == "Write" { noteFocused = true }
+            if initialFocus == "Write" {
+                let demo = ProcessInfo.processInfo.arguments.contains("-CapsuleDemo")
+                if demo && title.isEmpty && note.isEmpty {
+                    title = "For the person I’ll become"
+                    note = "Dear future me,\n\nI hope you remember this ordinary day: the light at the window, the people who made you laugh, and the courage it took to begin.\n\nWhatever has changed, keep a little room for who you are today.\n\nWith love,\nYour past self"
+                }
+                noteFocused = !demo
+            }
             if prompt == nil { prompt = initialPrompt }
             if title.isEmpty, let replyTo, let original = store.capsule(id: replyTo) {
                 title = "Reply: \(original.displayTitle)"
@@ -313,10 +320,12 @@ struct ComposeView: View {
     private var detailsPane: some View {
         VStack(alignment: .leading, spacing: 18) {
             SectionTitle(text: "Label")
-            TextField("Give it a name (optional)", text: $title)
+            TextField("Give it a name (optional)", text: $title, prompt: Text("Give it a name (optional)").foregroundStyle(Palette.muted))
                 .font(.system(size: 17, design: .rounded))
                 .textInputAutocapitalization(.sentences)
                 .card()
+
+            if initialFocus == "Write" { letterSection }
 
             SectionTitle(text: "Who is it for?")
             VStack(alignment: .leading, spacing: 12) {
@@ -326,12 +335,12 @@ struct ComposeView: View {
                 }
                 .pickerStyle(.segmented)
                 if forSomeone {
-                    TextField("Their name", text: $recipientName)
+                    TextField("Their name", text: $recipientName, prompt: Text("Their name").foregroundStyle(Palette.muted))
                         .font(.system(size: 16, design: .rounded))
                         .textInputAutocapitalization(.words)
                         .padding(12)
                         .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.07)))
-                    TextField("Your name, as they'll see it", text: $displayName)
+                    TextField("Your name, as they'll see it", text: $displayName, prompt: Text("Your name, as they'll see it").foregroundStyle(Palette.muted))
                         .font(.system(size: 16, design: .rounded))
                         .textInputAutocapitalization(.words)
                         .padding(12)
@@ -363,7 +372,7 @@ struct ComposeView: View {
                     DatePicker("Opens", selection: $unlockDate, in: minimumDate..., displayedComponents: [.date, .hourAndMinute])
                         .foregroundStyle(Palette.ink)
                 } else {
-                    TextField("Open when…", text: $openWhen)
+                    TextField("Open when…", text: $openWhen, prompt: Text("Open when…").foregroundStyle(Palette.muted))
                         .font(.system(size: 16, design: .rounded))
                         .padding(12)
                         .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.07)))
@@ -372,12 +381,7 @@ struct ComposeView: View {
             }
             .card()
 
-            SectionTitle(text: "A note to go with it")
-            TextField("Write anything you want your future self to read", text: $note, axis: .vertical)
-                .focused($noteFocused)
-                .lineLimit(4...12)
-                .font(.system(size: 16, design: .rounded))
-                .card()
+            if initialFocus != "Write" { letterSection }
 
             SectionTitle(text: "Photos")
             VStack(alignment: .leading, spacing: 12) {
@@ -396,8 +400,8 @@ struct ComposeView: View {
                         }
                     }
                 }
-                PhotosPicker(selection: $photoItems, maxSelectionCount: 4, matching: .images) {
-                    Label(photos.isEmpty ? "Add up to 4 photos" : "Change photos", systemImage: "photo.on.rectangle.angled")
+                PhotosPicker(selection: $photoItems, maxSelectionCount: 8, matching: .images) {
+                    Label(photos.isEmpty ? "Add up to 8 photos" : "Change photos", systemImage: "photo.on.rectangle.angled")
                         .font(.system(size: 15, weight: .medium))
                 }
             }
@@ -412,14 +416,14 @@ struct ComposeView: View {
             }
 
             Button { confirmingSeal = true } label: {
-                Label("Seal & launch", systemImage: "paperplane.fill")
+                Label("Seal this memory", systemImage: "envelope.fill")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(GlowButtonStyle())
             .disabled(!canSeal)
 
             if !hasMessage {
-                Text("Record your message first, then seal it.")
+                Text("Write a letter, record a message, or add a photograph before sealing.")
                     .font(.system(size: 13))
                     .foregroundStyle(Palette.muted)
                     .frame(maxWidth: .infinity)
@@ -428,6 +432,28 @@ struct ComposeView: View {
     }
 
     // MARK: Actions
+
+    private var letterSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                SectionTitle(text: initialFocus == "Write" ? "Your letter" : "A note to go with it")
+                if initialFocus == "Write" {
+                    Button { prompt = Prompts.random(excluding: prompt) } label: {
+                        Image(systemName: "sparkles").frame(minWidth: 44, minHeight: 44)
+                    }.accessibilityLabel("Give me a writing prompt")
+                }
+            }
+            if initialFocus == "Write", let prompt {
+                Text(prompt).font(.body.italic()).foregroundStyle(Palette.gold)
+            }
+            TextField("Write anything you want your future self to read", text: $note,
+                      prompt: Text("Write anything you want your future self to read").foregroundStyle(Palette.muted), axis: .vertical)
+                .focused($noteFocused)
+                .lineLimit(initialFocus == "Write" ? 8...18 : 4...12)
+                .font(.system(.body, design: initialFocus == "Write" ? .serif : .rounded))
+                .foregroundStyle(Palette.ink).card()
+        }
+    }
 
     private func loadPhotos(_ items: [PhotosPickerItem]) {
         Task {
@@ -564,7 +590,7 @@ struct SealingOverlay: View {
                 }
                 .frame(height: 220)
                 VStack(spacing: 8) {
-                    Text(launch ? "Launched into the future" : "Sealed")
+                    Text(launch ? "Waiting for tomorrow" : "Sealed")
                         .font(.system(size: 28, weight: .heavy, design: .rounded))
                         .foregroundStyle(Palette.glow)
                         .shadow(color: Palette.wax.opacity(0.8), radius: 14)
@@ -585,7 +611,7 @@ struct SealingOverlay: View {
                 UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
             }
         }
-        .accessibilityLabel("Capsule sealed and launched")
+        .accessibilityLabel("Your capsule is sealed")
     }
 }
 

@@ -131,7 +131,7 @@ struct CapsuleView: View {
             }
             if let date = capsule.unlockDate {
                 if openable {
-                    Text("It has landed. The day has come.")
+                    Text("Your memory is ready. The day has come.")
                         .font(.system(size: 17, weight: .semibold, design: .rounded))
                         .foregroundStyle(Palette.gold)
                         .shadow(color: Palette.gold.opacity(0.7), radius: 10)
@@ -204,7 +204,7 @@ struct CapsuleView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .card()
 
-            SectionTitle(text: "Launched")
+            SectionTitle(text: "Sealed")
             VStack(alignment: .leading, spacing: 6) {
                 Text(capsule.createdAt.formatted(date: .long, time: .shortened))
                     .font(.system(size: 16, design: .rounded))
@@ -233,7 +233,7 @@ struct CapsuleView: View {
                     .font(.system(size: 26, weight: .semibold, design: .rounded))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Palette.ink)
-                Text("\(capsule.sender ?? "You") recorded this \(CapsuleFormat.ago(capsule.createdAt, from: now)), on \(capsule.createdAt.formatted(date: .long, time: .omitted)).")
+                Text("\(capsule.sender ?? "You") sealed this \(CapsuleFormat.ago(capsule.createdAt, from: now)), on \(capsule.createdAt.formatted(date: .long, time: .omitted)).")
                     .font(.system(size: 14))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Palette.muted)
@@ -314,9 +314,9 @@ struct CapsuleView: View {
             transcriptSection(capsule)
 
             if !note.isEmpty {
-                SectionTitle(text: "Your note")
+                SectionTitle(text: capsule.isWritten == true ? "Your letter" : "Your note")
                 Text(note)
-                    .font(.system(size: 18, design: .rounded))
+                    .font(.system(.body, design: capsule.isWritten == true ? .serif : .rounded))
                     .lineSpacing(5)
                     .foregroundStyle(Palette.ink)
                     .textSelection(.enabled)
