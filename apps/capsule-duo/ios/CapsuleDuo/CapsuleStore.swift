@@ -61,8 +61,13 @@ struct Capsule: Codable, Identifiable, Hashable {
 }
 
 enum CapsuleError: LocalizedError {
-    case noRecording
-    var errorDescription: String? { "Record a message before sealing the capsule." }
+    case noRecording, messageTooLarge
+    var errorDescription: String? {
+        switch self {
+        case .noRecording: return "The recording could not be found. Record it again before sealing."
+        case .messageTooLarge: return "This message has too much text to save safely. Shorten the letter or title and try again."
+        }
+    }
 }
 
 /// Keeps every capsule on this iPhone, in Application Support. Nothing is uploaded.
@@ -139,6 +144,7 @@ final class CapsuleStore: ObservableObject {
     private func write(_ capsule: Capsule) throws {
         try FileManager.default.createDirectory(at: folder(for: capsule.id), withIntermediateDirectories: true)
         let data = try encoder.encode(capsule)
+        guard data.count <= 1_048_576 else { throw CapsuleError.messageTooLarge }
         try data.write(to: manifestURL(for: capsule.id), options: [.atomic, .completeFileProtection])
         if let index = capsules.firstIndex(where: { $0.id == capsule.id }) {
             capsules[index] = capsule
@@ -235,7 +241,7 @@ final class CapsuleStore: ObservableObject {
     func delete(_ capsule: Capsule) {
         do { try FileManager.default.removeItem(at: folder(for: capsule.id)) }
         catch { storageError = "Couldn’t delete this capsule. Please try again."; return }
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [capsule.id.uuidString])
+        CapsuleNotifications.update(removing: [capsule.id.uuidString])
         capsules.removeAll { $0.id == capsule.id }
         onChange?(capsule.id, true)
     }
@@ -247,20 +253,22 @@ final class CapsuleStore: ObservableObject {
     // MARK: Reminders
 
     func requestNotificationPermission() async {
-        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+        _ = await CapsuleNotifications.requestPermission()
         refreshReminders()
     }
 
     func refreshReminders() {
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: capsules.map { $0.id.uuidString })
         let upcoming = capsules.filter { !$0.isOpened && ($0.unlockDate ?? .distantPast) > Date() }
             .sorted { ($0.unlockDate ?? .distantFuture) < ($1.unlockDate ?? .distantFuture) }
-        for capsule in upcoming.prefix(60) { scheduleReminder(for: capsule) }
+        CapsuleNotifications.update(removing: capsules.map { $0.id.uuidString }, adding: upcoming.prefix(60).compactMap(reminderRequest))
     }
 
     private func scheduleReminder(for capsule: Capsule) {
-        guard let date = capsule.unlockDate, date > Date() else { return }
+        if let request = reminderRequest(for: capsule) { CapsuleNotifications.update(adding: [request]) }
+    }
+
+    private func reminderRequest(for capsule: Capsule) -> UNNotificationRequest? {
+        guard let date = capsule.unlockDate, date > Date() else { return nil }
         let content = UNMutableNotificationContent()
         content.title = "A memory is ready"
         content.body = "Open Dear Tomorrow to revisit your capsule."
@@ -271,8 +279,7 @@ final class CapsuleStore: ObservableObject {
         parts.calendar = Calendar(identifier: .gregorian)
         parts.timeZone = TimeZone(secondsFromGMT: 0)
         let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
-        let request = UNNotificationRequest(identifier: capsule.id.uuidString, content: content, trigger: trigger)
-        UNUserNotificationCenter.current().add(request)
+        return UNNotificationRequest(identifier: capsule.id.uuidString, content: content, trigger: trigger)
     }
 
     // MARK: Demo data for simulator checks
@@ -315,6 +322,44 @@ final class CapsuleStore: ObservableObject {
             try? write(capsule)
         }
         capsules.sort { $0.createdAt > $1.createdAt }
+    }
+}
+
+/// Notification-service IPC can wait synchronously even for APIs that return no value.
+/// Keep those calls off the UI thread and serialize remove/add ordering.
+enum CapsuleNotifications {
+    private static let queue = DispatchQueue(label: "com.ctnetworkstudios.capsuleduo.reminders", qos: .utility)
+    private static var isDemo: Bool { ProcessInfo.processInfo.arguments.contains("-CapsuleDemo") }
+
+    static func update(removing identifiers: [String] = [], adding requests: [UNNotificationRequest] = []) {
+        guard !isDemo else { return }
+        queue.async {
+            let center = UNUserNotificationCenter.current()
+            if !identifiers.isEmpty { center.removePendingNotificationRequests(withIdentifiers: identifiers) }
+            for request in requests { center.add(request) }
+        }
+    }
+
+    static func requestPermission() async -> Bool {
+        guard !isDemo else { return false }
+        return await withCheckedContinuation { continuation in
+            queue.async {
+                UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+                    continuation.resume(returning: granted)
+                }
+            }
+        }
+    }
+
+    static func authorizationStatus() async -> UNAuthorizationStatus {
+        guard !isDemo else { return .notDetermined }
+        return await withCheckedContinuation { continuation in
+            queue.async {
+                UNUserNotificationCenter.current().getNotificationSettings { settings in
+                    continuation.resume(returning: settings.authorizationStatus)
+                }
+            }
+        }
     }
 }
 

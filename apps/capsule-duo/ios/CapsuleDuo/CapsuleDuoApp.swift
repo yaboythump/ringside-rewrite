@@ -158,6 +158,13 @@ enum CapsuleSelfTest {
             let reopened = CapsuleStore(root: store.root)
             guard reopened.capsules.first?.note == letter.note, reopened.capsules.first?.isOpened == true else { throw CapsuleFileError.unreadable }
             pass("Store reload preserves written content and opened state")
+            do {
+                _ = try store.seal(title: "Too large", note: String(repeating: "x", count: 1_048_577), lock: .date(.distantFuture), recording: nil, duration: 0, photos: [])
+                throw TestFailure.failedSaveSucceeded
+            } catch CapsuleError.messageTooLarge {
+                guard store.capsules.count == 1 else { throw CapsuleFileError.unreadable }
+                pass("Oversized text is rejected before a saved memory can become unreadable")
+            }
             let record = root.appendingPathComponent("recording.m4a")
             try Data([1,2,3]).write(to: record)
             let blockedRoot = root.appendingPathComponent("not-a-directory")

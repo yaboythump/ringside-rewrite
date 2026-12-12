@@ -124,17 +124,16 @@ struct ShelfView: View {
     private func primary(now: Date) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(spacing: 12) {
-                HStack {
-                    Button { profile = true } label: { Image(systemName: "person.crop.circle").font(.title) }.accessibilityLabel("Your profile")
-                    Spacer()
-                    Button { destination = "Scheduled" } label: { Image(systemName: "bell").font(.title2) }.accessibilityLabel("Upcoming memories")
-                    Button { showingAbout = true } label: { Image(systemName: "gearshape").font(.title2) }.accessibilityLabel("Settings")
-                }.foregroundStyle(Palette.gold)
-                Image("EnvelopeBrand")
-                    .resizable().scaledToFit()
-                    .frame(width: 68, height: 68)
-                    .clipShape(RoundedRectangle(cornerRadius: 24))
-                    .accessibilityHidden(true)
+                ZStack(alignment: .top) {
+                    Image("EnvelopeBrand").resizable().scaledToFit()
+                        .frame(width: 68, height: 68).clipShape(RoundedRectangle(cornerRadius: 24)).accessibilityHidden(true)
+                    HStack {
+                        Button { profile = true } label: { Image(systemName: "person.crop.circle").font(.title).frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("Your profile")
+                        Spacer()
+                        Button { destination = "Scheduled" } label: { Image(systemName: "bell").font(.title2).frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("Upcoming memories")
+                        Button { showingAbout = true } label: { Image(systemName: "gearshape").font(.title2).frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("Settings")
+                    }.foregroundStyle(Palette.gold).padding(.top, 12)
+                }.frame(maxWidth: .infinity)
                 Text("Dear Tomorrow")
                     .font(.system(size: 34, weight: .medium, design: .serif).italic())
                     .foregroundStyle(Palette.gold)
@@ -147,7 +146,7 @@ struct ShelfView: View {
             .padding(.vertical, 4)
             VStack(alignment: .leading, spacing: 8) {
                 Text(greeting(now))
-                    .font(.system(size: 24, weight: .semibold, design: .serif))
+                    .font(.system(.title2, design: .serif).weight(.semibold))
                     .foregroundStyle(Palette.ink)
                 Text("Leave a thought, a plan, a promise or a reminder for the person you’ll become.")
                     .foregroundStyle(Palette.muted)
@@ -234,6 +233,7 @@ struct ShelfView: View {
                 Text(subtitle).font(.caption2).foregroundStyle(Palette.muted)
                     .lineLimit(1).minimumScaleFactor(0.65)
             }
+            .padding(.horizontal, 6)
             .frame(maxWidth: .infinity).frame(minHeight: 82)
             .background(RoundedRectangle(cornerRadius: 17).fill(Palette.card))
             .overlay(RoundedRectangle(cornerRadius: 17).stroke(highlighted ? Color.purple : Palette.line, lineWidth: highlighted ? 2 : 1))
@@ -253,7 +253,7 @@ struct ShelfView: View {
                             .font(.system(size: 23))
                         Text(item).font(.caption2)
                     }.foregroundStyle(destination == item ? Palette.gold : Palette.muted)
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, minHeight: 44)
                 }.buttonStyle(.plain)
             }
         }
@@ -289,7 +289,7 @@ struct ShelfView: View {
             Image(systemName: symbol).foregroundStyle(Palette.gold)
             VStack(alignment: .leading, spacing: 2) {
                 Text(count.formatted()).font(.headline).foregroundStyle(Palette.ink)
-                Text(label).font(.system(size: 9)).foregroundStyle(Palette.muted).lineLimit(1).minimumScaleFactor(0.7)
+                Text(label).font(.caption2).foregroundStyle(Palette.muted).lineLimit(2)
             }
         }
         .frame(maxWidth: .infinity)
@@ -356,13 +356,7 @@ struct CapsuleRow: View {
     var body: some View {
         let ready = !capsule.isOpened && capsule.unlockDate != nil && capsule.canOpen(at: now)
         HStack(spacing: 14) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 14).fill(Palette.gold.opacity(0.10))
-                Image(systemName: capsule.isOpened ? "envelope.open" : ready ? "envelope.badge" : capsule.hasVideo ? "video.fill" : "hourglass")
-                    .font(.system(size: 25, weight: .light))
-                    .foregroundStyle(Palette.gold)
-            }
-            .frame(width: 56, height: 56)
+            CapsuleOrb(opened: capsule.isOpened, ready: ready, size: 56, progress: capsule.progress(at: now))
             VStack(alignment: .leading, spacing: 4) {
                 Text(capsule.displayTitle)
                     .font(.system(size: 16, weight: .semibold, design: .rounded))

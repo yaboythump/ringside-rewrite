@@ -145,10 +145,8 @@ enum Ritual {
 
     /// Schedules (or removes) the yearly reminder from the saved settings.
     static func reschedule() {
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [identifier])
         let defaults = UserDefaults.standard
-        guard defaults.bool(forKey: enabledKey) else { return }
+        guard defaults.bool(forKey: enabledKey) else { CapsuleNotifications.update(removing: [identifier]); return }
         let birthday = defaults.string(forKey: occasionKey) != "newYear"
         let month = birthday ? max(1, defaults.integer(forKey: monthKey)) : 1
         let day = birthday ? max(1, defaults.integer(forKey: dayKey)) : 1
@@ -163,7 +161,7 @@ enum Ritual {
         parts.day = day
         parts.hour = 10
         let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: true)
-        center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
+        CapsuleNotifications.update(removing: [identifier], adding: [UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)])
     }
 }
 
@@ -206,7 +204,7 @@ struct RitualSettings: View {
         .onChange(of: enabled) { _, on in
             if on {
                 Task {
-                    _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+                    _ = await CapsuleNotifications.requestPermission()
                     Ritual.reschedule()
                 }
             } else {
@@ -470,8 +468,8 @@ struct NotificationSettings: View {
         }.task { await refresh() }
     }
     private func refresh() async {
-        let settings = await UNUserNotificationCenter.current().notificationSettings()
-        status = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional ? "Enabled" : "Not enabled"
+        let authorization = await CapsuleNotifications.authorizationStatus()
+        status = authorization == .authorized || authorization == .provisional ? "Enabled" : "Not enabled"
     }
 }
 
