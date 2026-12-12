@@ -247,27 +247,49 @@ enum AppLock {
 struct AppLockGate: ViewModifier {
     @AppStorage(AppLock.enabledKey) private var lockEnabled = false
     @Environment(\.scenePhase) private var scenePhase
+    @State private var hasBeenActive = false
+    @State private var needsUnlock = UserDefaults.standard.bool(forKey: AppLock.enabledKey)
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .inactive || phase == .background { PrivacyShield.shared.cover() }
-                if phase == .active { PrivacyShield.shared.activate(lock: lockEnabled) }
+            .allowsHitTesting(!lockEnabled || !needsUnlock)
+            .accessibilityHidden(lockEnabled && needsUnlock)
+            .overlay {
+                if lockEnabled && needsUnlock {
+                    LockScreen(checking: false, unlock: activate)
+                }
             }
-            .task { PrivacyShield.shared.activate(lock: lockEnabled) }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background && lockEnabled { needsUnlock = true }
+                if (phase == .inactive || phase == .background) && hasBeenActive { PrivacyShield.shared.cover() }
+                if phase == .active { hasBeenActive = true; activate() }
+            }
+            .task {
+                if UIApplication.shared.applicationState == .active { hasBeenActive = true }
+                activate()
+            }
+    }
+
+    @MainActor
+    private func activate() {
+        if lockEnabled && needsUnlock {
+            PrivacyShield.shared.activate { needsUnlock = false }
+        } else { PrivacyShield.shared.hide() }
     }
 }
 
-/// A window above sheets and media previews also protects app-switcher snapshots.
+/// Covers modal screens only after the app has acquired its real key window.
 @MainActor
 private final class PrivacyShield {
     static let shared = PrivacyShield()
     private var window: UIWindow?
     private var checking = false
+    private var didUnlock: (() -> Void)?
 
     func cover() {
         guard window == nil,
-              let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
+              let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
+              scene.windows.contains(where: { $0.isKeyWindow }) else { return }
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .alert + 1
         let controller = UIHostingController(rootView: LockScreen(checking: false) { Task { await self.unlock() } })
@@ -277,20 +299,24 @@ private final class PrivacyShield {
         self.window = window
     }
 
-    func activate(lock: Bool) {
-        if !lock { hide(); return }
+    func activate(onUnlock: @escaping () -> Void) {
+        didUnlock = onUnlock
         cover()
         Task { await unlock() }
     }
 
-    private func hide() { window?.isHidden = true; window = nil }
+    func hide() { window?.isHidden = true; window = nil; didUnlock = nil }
 
     private func unlock() async {
         guard !checking else { return }
         checking = true
         let success = await AppLock.authenticate(reason: "Unlock your memories")
         checking = false
-        if success { hide() }
+        if success {
+            let callback = didUnlock
+            hide()
+            callback?()
+        }
     }
 }
 
