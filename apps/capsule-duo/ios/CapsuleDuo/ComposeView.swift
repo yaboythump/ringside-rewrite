@@ -336,7 +336,7 @@ struct ComposeView: View {
                         .textInputAutocapitalization(.words)
                         .padding(12)
                         .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.07)))
-                    Text("After you seal it, you'll send it by Messages, AirDrop or email. They'll need Dear Tomorrow, and it stays sealed for them until the day comes.")
+                    Text("After sealing, share a capsule file through Messages, AirDrop or another supported app. The recipient needs Dear Tomorrow. Shared files are readable outside the app; share only with trusted people.")
                         .font(.system(size: 13))
                         .foregroundStyle(Palette.muted)
                 }
