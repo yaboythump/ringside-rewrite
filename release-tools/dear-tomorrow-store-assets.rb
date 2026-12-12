@@ -37,7 +37,7 @@ begin
   begin
     schedule=api.call('GET',"apps/#{app['id']}/appPriceSchedule")
     base=api.call('GET',"appPriceSchedules/#{schedule['id']}/baseTerritory")
-    prices=api.call('GET',"appPriceSchedules/#{schedule['id']}/manualPrices?limit=200")
+    prices=api.call('GET',"appPriceSchedules/#{schedule['id']}/manualPrices?limit=200&include=appPricePoint,territory")
     today=Date.today.iso8601
     current=prices.find do |p|
       a=p.fetch('attributes')
