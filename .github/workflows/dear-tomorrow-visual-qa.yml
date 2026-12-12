@@ -24,7 +24,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/small-shots"
           xcrun simctl list devices available -j > "$RUNNER_TEMP/small-shots/available-devices.json"
-          read -r device_type runtime < <(python3 - "$RUNNER_TEMP/small-shots" <<'PY'
+          python3 - "$RUNNER_TEMP/small-shots" > "$RUNNER_TEMP/small-device-selection.txt" <<'PY'
           import json,sys,pathlib,os
           out=pathlib.Path(sys.argv[1]); data=json.loads((out/'available-devices.json').read_text())
           phones=[dict(x,runtime=k) for k,v in data['devices'].items() if 'iOS' in k for x in v if 'iPhone' in x['name'] and not any(s in x['name'] for s in ['Duo','Max','Plus'])]
@@ -33,7 +33,7 @@ jobs:
           (out/'device.json').write_text(json.dumps({'source':os.environ['GITHUB_SHA'],'model':pick['name'],'runtime':pick['runtime']},indent=2))
           print(pick['deviceTypeIdentifier'],pick['runtime'])
           PY
-          )
+          read -r device_type runtime < "$RUNNER_TEMP/small-device-selection.txt"
           dev="$(xcrun simctl create "Dear Tomorrow Small QA $GITHUB_RUN_ID" "$device_type" "$runtime")"
           cleanup() { xcrun simctl shutdown "$dev" >/dev/null 2>&1 || true; xcrun simctl delete "$dev" >/dev/null 2>&1 || true; }
           trap cleanup EXIT
