@@ -1,3 +1,4 @@
+import ImageIO
 import AVFoundation
 import AVKit
 import SwiftUI
@@ -110,12 +111,14 @@ extension CapsuleStore {
     }
 
     /// Adds a capsule someone sent you. It arrives sealed.
-    func importCapsule(from url: URL) throws -> Capsule {
+    func importCapsule(from url: URL) async throws -> Capsule {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? Int.max
         guard size <= CapsulePackage.maximumBytes else { throw CapsuleFileError.unreadable }
-        let (manifest, files) = try CapsulePackage.unpack(try Data(contentsOf: url, options: .mappedIfSafe))
+        let (manifest, files) = try await Task.detached(priority: .userInitiated) {
+            try CapsulePackage.unpack(Data(contentsOf: url, options: .mappedIfSafe))
+        }.value
         guard var incoming = try? JSONDecoder.capsule.decode(Capsule.self, from: manifest),
               incoming.duration.isFinite, incoming.duration >= 0 else {
             throw CapsuleFileError.unreadable
@@ -143,7 +146,12 @@ extension CapsuleStore {
         }
         for (name, data) in files {
             if name.hasPrefix("photo-") {
-                guard UIImage(data: data) != nil else { throw CapsuleFileError.unreadable }
+                guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+                      let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+                      let width = properties[kCGImagePropertyPixelWidth] as? Int,
+                      let height = properties[kCGImagePropertyPixelHeight] as? Int,
+                      width > 0, height > 0, width <= 4096, height <= 4096,
+                      UIImage(data: data) != nil else { throw CapsuleFileError.unreadable }
             } else if name == "voice.m4a" {
                 guard (try? AVAudioPlayer(data: data)) != nil else { throw CapsuleFileError.unreadable }
             } else if name == "video.mov" {
@@ -156,6 +164,13 @@ extension CapsuleStore {
         defer { if !committed { try? FileManager.default.removeItem(at: folder) } }
         for (name, data) in files where allowed.contains(name) {
             try data.write(to: folder.appendingPathComponent(name), options: [.atomic, .completeFileProtection])
+        }
+        if names.contains("video.mov") {
+            let asset = AVURLAsset(url: folder.appendingPathComponent("video.mov"))
+            guard (try? await asset.load(.isPlayable)) == true,
+                  let tracks = try? await asset.load(.tracks), tracks.contains(where: { $0.mediaType == .video }) else {
+                throw CapsuleFileError.unreadable
+            }
         }
         incoming.isVideo = files.contains { $0.0 == "video.mov" } ? true : nil
         incoming.photoCount = photoNames.count

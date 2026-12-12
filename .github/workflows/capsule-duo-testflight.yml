@@ -104,6 +104,25 @@ jobs:
           run sealed -CapsuleDemo -CapsuleSealedDemo
           run opened -CapsuleDemo -CapsuleOpenedDemo
           run compose -CapsuleDemo -CapsuleCompose
+          run write -CapsuleDemo -CapsuleWrite
+          run vault -CapsuleDemo -CapsuleVault
+          run settings -CapsuleDemo -CapsuleSettings
+          run welcome -CapsuleDemo -CapsuleWelcome
+          standard="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; a=[x for k,v in json.load(sys.stdin)["devices"].items() if "iOS" in k for x in v if "Duo" not in x["name"] and "iPhone" in x["name"]]; print(next((x["udid"] for x in a if "Pro Max" in x["name"]), a[0]["udid"]))')"
+          duo="$dev"
+          if [ "$standard" != "$duo" ]; then
+            dev="$standard"
+            xcrun simctl boot "$dev" || true
+            xcrun simctl bootstatus "$dev" -b
+            xcrun simctl install "$dev" "$app"
+            run iphone-home -CapsuleDemo
+            run iphone-write -CapsuleDemo -CapsuleWrite
+            run iphone-opened -CapsuleDemo -CapsuleOpenedDemo
+            xcrun simctl ui "$dev" content_size accessibility-extra-extra-extra-large || true
+            run iphone-large-text -CapsuleDemo
+            xcrun simctl ui "$dev" content_size large || true
+            dev="$duo"
+          fi
           run spread -CapsuleDemo -CapsuleLandscape -CapsuleFakeFold
           run spread-opened -CapsuleDemo -CapsuleLandscape -CapsuleFakeFold -CapsuleOpenedDemo
           xcrun simctl help 2>&1 | grep -iE "hinge|fold|posture|display|unfold" | head -20 || true

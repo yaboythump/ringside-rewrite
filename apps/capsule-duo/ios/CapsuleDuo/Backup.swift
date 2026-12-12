@@ -262,7 +262,7 @@ struct BackupSettings: View {
         } header: {
             Text("iCloud backup")
         } footer: {
-            Text("Keeps a private copy of your capsules in your iCloud, so they come back if you delete the app or get a new iPhone. They still stay sealed.")
+            Text("Copies sealed memories into your iCloud folder. iOS controls upload and download; keep sufficient iCloud storage and verify a backup before deleting the app. Deletions made while backup is off are applied when you enable it again. Drafts stay on this iPhone.")
         }
         .alert("iCloud", isPresented: Binding(get: { restoredMessage != nil }, set: { if !$0 { restoredMessage = nil } })) {
             Button("OK", role: .cancel) {}

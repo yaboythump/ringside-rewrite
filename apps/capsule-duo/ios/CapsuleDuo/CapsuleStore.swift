@@ -127,7 +127,11 @@ final class CapsuleStore: ObservableObject {
         let folders = (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
         capsules = folders.compactMap { folder in
             guard let data = try? Data(contentsOf: folder.appendingPathComponent("capsule.json")) else { return nil }
-            return try? decoder.decode(Capsule.self, from: data)
+            guard data.count <= 1_048_576,
+                  let capsule = try? decoder.decode(Capsule.self, from: data),
+                  capsule.id.uuidString == folder.lastPathComponent,
+                  (0...8).contains(capsule.photoCount), capsule.duration.isFinite, capsule.duration >= 0 else { return nil }
+            return capsule
         }
         .sorted { $0.createdAt > $1.createdAt }
     }
@@ -244,6 +248,15 @@ final class CapsuleStore: ObservableObject {
 
     func requestNotificationPermission() async {
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+        refreshReminders()
+    }
+
+    func refreshReminders() {
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: capsules.map { $0.id.uuidString })
+        let upcoming = capsules.filter { !$0.isOpened && ($0.unlockDate ?? .distantPast) > Date() }
+            .sorted { ($0.unlockDate ?? .distantFuture) < ($1.unlockDate ?? .distantFuture) }
+        for capsule in upcoming.prefix(60) { scheduleReminder(for: capsule) }
     }
 
     private func scheduleReminder(for capsule: Capsule) {
@@ -252,7 +265,9 @@ final class CapsuleStore: ObservableObject {
         content.title = "A memory is ready"
         content.body = "Open Dear Tomorrow to revisit your capsule."
         content.sound = .default
-        var parts = Calendar(identifier: .gregorian).dateComponents(in: TimeZone(secondsFromGMT: 0)!, from: date)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        var parts = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
         parts.calendar = Calendar(identifier: .gregorian)
         parts.timeZone = TimeZone(secondsFromGMT: 0)
         let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
@@ -291,7 +306,14 @@ final class CapsuleStore: ObservableObject {
                     openedAt: nil, duration: 75, photoCount: 0, prompt: "What would you tell the person who recorded this?",
                     replyToID: launch.id),
         ]
-        for capsule in examples { try? write(capsule) }
+        for var capsule in examples {
+            capsule.isWritten = true
+            capsule.isVideo = nil
+            capsule.duration = 0
+            capsule.transcript = nil
+            if capsule.note.isEmpty { capsule.note = "A little piece of today, waiting for tomorrow. Remember what mattered, and how far you have come." }
+            try? write(capsule)
+        }
         capsules.sort { $0.createdAt > $1.createdAt }
     }
 }

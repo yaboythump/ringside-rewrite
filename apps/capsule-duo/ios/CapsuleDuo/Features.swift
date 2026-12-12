@@ -35,6 +35,10 @@ enum Transcriber {
                 }
             }
             box.task = task
+            DispatchQueue.global().asyncAfter(deadline: .now() + 90) {
+                box.resume(nil)
+                task.cancel()
+            }
         }
     }
 
@@ -245,31 +249,50 @@ enum AppLock {
 struct AppLockGate: ViewModifier {
     @AppStorage(AppLock.enabledKey) private var lockEnabled = false
     @Environment(\.scenePhase) private var scenePhase
-    @State private var locked = UserDefaults.standard.bool(forKey: AppLock.enabledKey)
-    @State private var checking = false
 
     func body(content: Content) -> some View {
         content
-            .overlay {
-                if lockEnabled && locked {
-                    LockScreen(checking: checking) { Task { await unlock() } }
-                        .transition(.opacity)
-                }
-            }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .background && lockEnabled { locked = true }
-                if phase == .active && lockEnabled && locked { Task { await unlock() } }
+                if phase == .inactive || phase == .background { PrivacyShield.shared.cover() }
+                if phase == .active { PrivacyShield.shared.activate(lock: lockEnabled) }
             }
-            .task { if lockEnabled && locked { await unlock() } }
+            .task { PrivacyShield.shared.activate(lock: lockEnabled) }
+    }
+}
+
+/// A window above sheets and media previews also protects app-switcher snapshots.
+@MainActor
+private final class PrivacyShield {
+    static let shared = PrivacyShield()
+    private var window: UIWindow?
+    private var checking = false
+
+    func cover() {
+        guard window == nil,
+              let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
+        let window = UIWindow(windowScene: scene)
+        window.windowLevel = .alert + 1
+        let controller = UIHostingController(rootView: LockScreen(checking: false) { Task { await self.unlock() } })
+        controller.view.accessibilityViewIsModal = true
+        window.rootViewController = controller
+        window.isHidden = false
+        self.window = window
     }
 
-    @MainActor
+    func activate(lock: Bool) {
+        if !lock { hide(); return }
+        cover()
+        Task { await unlock() }
+    }
+
+    private func hide() { window?.isHidden = true; window = nil }
+
     private func unlock() async {
         guard !checking else { return }
         checking = true
-        let ok = await AppLock.authenticate(reason: "Unlock your capsules")
+        let success = await AppLock.authenticate(reason: "Unlock your memories")
         checking = false
-        if ok { withAnimation(.easeOut(duration: 0.25)) { locked = false } }
+        if success { hide() }
     }
 }
 
@@ -405,5 +428,25 @@ struct WelcomeView: View {
             }
         }.foregroundStyle(Palette.ink)
         .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.5)) { appeared = true } }
+    }
+}
+
+
+struct NotificationSettings: View {
+    @EnvironmentObject private var store: CapsuleStore
+    @State private var status = "Checking…"
+    var body: some View {
+        Section("Reminders") {
+            LabeledContent("Notifications", value: status)
+            Button("Enable capsule reminders") {
+                Task { await store.requestNotificationPermission(); await refresh() }
+            }
+            Link("Open iPhone notification settings", destination: URL(string: UIApplication.openSettingsURLString)!)
+            Text("Reminders use generic wording. iOS controls delivery; disabled notifications don’t affect your saved memories.").font(.footnote)
+        }.task { await refresh() }
+    }
+    private func refresh() async {
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        status = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional ? "Enabled" : "Not enabled"
     }
 }

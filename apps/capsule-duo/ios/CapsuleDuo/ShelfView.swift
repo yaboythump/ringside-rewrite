@@ -37,6 +37,7 @@ extension Capsule {
 /// Home screen: record on one side of the fold, your sealed capsules on the other.
 struct ShelfView: View {
     @EnvironmentObject private var store: CapsuleStore
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var composing = false
     @State private var composeFocus = "Record"
     @State private var composePrompt: String?
@@ -85,12 +86,14 @@ struct ShelfView: View {
             ComposeView(initialFocus: composeFocus, initialPrompt: composePrompt)
         }
         .onOpenURL { url in
+            Task {
             do {
-                let capsule = try store.importCapsule(from: url)
+                let capsule = try await store.importCapsule(from: url)
                 destination = "Home"
                 selected = capsule.id
             } catch {
                 importError = error.localizedDescription
+            }
             }
         }
         .alert("Couldn't add this capsule", isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
@@ -120,14 +123,14 @@ struct ShelfView: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(spacing: 12) {
                 HStack {
-                    Button { profile = true } label: { Image(systemName: "person.crop.circle").font(.title) }
+                    Button { profile = true } label: { Image(systemName: "person.crop.circle").font(.title) }.accessibilityLabel("Your profile")
                     Spacer()
-                    Button { destination = "Scheduled" } label: { Image(systemName: "bell").font(.title2) }
-                    Button { showingAbout = true } label: { Image(systemName: "gearshape").font(.title2) }
+                    Button { destination = "Scheduled" } label: { Image(systemName: "bell").font(.title2) }.accessibilityLabel("Upcoming memories")
+                    Button { showingAbout = true } label: { Image(systemName: "gearshape").font(.title2) }.accessibilityLabel("Settings")
                 }.foregroundStyle(Palette.gold)
                 Image("EnvelopeBrand")
                     .resizable().scaledToFit()
-                    .frame(width: 112, height: 112)
+                    .frame(width: 68, height: 68)
                     .clipShape(RoundedRectangle(cornerRadius: 24))
                     .accessibilityHidden(true)
                 Text("Dear Tomorrow")
@@ -148,24 +151,14 @@ struct ShelfView: View {
                     .foregroundStyle(Palette.muted)
             }
 
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: typeSize.isAccessibilitySize ? 2 : 4), spacing: 8) {
                 actionTile("Record", "Voice Message", "mic", highlighted: true) { openComposer("Record") }
                 actionTile("Write", "A Note", "pencil") { openComposer("Write") }
                 actionTile("Seal & Send", "Choose a Date", "calendar") { openComposer("Schedule") }
                 actionTile("My Vault", "All Capsules", "lock.square") { destination = "Vault" }
             }
 
-            let ready = store.capsules.filter { !$0.isOpened && $0.unlockDate != nil && $0.canOpen(at: now) }
-            if !ready.isEmpty {
-                SectionTitle(text: "Ready to open")
-                rows(ready, now: now)
-            }
 
-            let openWhen = store.capsules.filter { !$0.isOpened && $0.openWhenText != nil }
-            if !openWhen.isEmpty {
-                SectionTitle(text: "Open when…")
-                rows(openWhen, now: now)
-            }
         }
     }
 
@@ -202,6 +195,17 @@ struct ShelfView: View {
                 .padding(.vertical, 22)
                 .background { Image("Sunrise").resizable().scaledToFill().overlay(Palette.paper.opacity(0.2)) }
                 .clipShape(RoundedRectangle(cornerRadius: 18))
+            let ready = store.capsules.filter { !$0.isOpened && $0.unlockDate != nil && $0.canOpen(at: now) }
+            if !ready.isEmpty {
+                SectionTitle(text: "Ready to open")
+                rows(ready, now: now)
+            }
+
+            let openWhen = store.capsules.filter { !$0.isOpened && $0.openWhenText != nil }
+            if !openWhen.isEmpty {
+                SectionTitle(text: "Open when…")
+                rows(openWhen, now: now)
+            }
 
         }
     }
@@ -223,12 +227,12 @@ struct ShelfView: View {
             VStack(spacing: 7) {
                 Image(systemName: symbol).font(.system(size: 27, weight: .medium))
                     .foregroundStyle(highlighted ? Color.purple.opacity(0.85) : Palette.gold)
-                Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.ink)
+                Text(title).font(.caption.weight(.semibold)).foregroundStyle(Palette.ink)
                     .lineLimit(1).minimumScaleFactor(0.65)
-                Text(subtitle).font(.system(size: 10)).foregroundStyle(Palette.muted)
+                Text(subtitle).font(.caption2).foregroundStyle(Palette.muted)
                     .lineLimit(1).minimumScaleFactor(0.65)
             }
-            .frame(maxWidth: .infinity).frame(height: 82)
+            .frame(maxWidth: .infinity).frame(minHeight: 82)
             .background(RoundedRectangle(cornerRadius: 17).fill(Palette.card))
             .overlay(RoundedRectangle(cornerRadius: 17).stroke(highlighted ? Color.purple : Palette.line, lineWidth: highlighted ? 2 : 1))
             .shadow(color: highlighted ? .purple.opacity(0.65) : .clear, radius: 8)
@@ -318,6 +322,10 @@ struct ShelfView: View {
            let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
             scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { _ in }
         }
+        if args.contains("-CapsuleVault") { destination = "Vault" }
+        if args.contains("-CapsuleSettings") { showingAbout = true }
+        if args.contains("-CapsuleWelcome") { showingWelcome = true }
+        if args.contains("-CapsuleWrite") { composeFocus = "Write"; composing = true }
         if args.contains("-CapsuleCompose") {
             composing = true
         } else if args.contains("-CapsuleOpenedDemo") {
@@ -390,6 +398,7 @@ struct AboutView: View {
                     .padding(.vertical, 6)
                 }
                 BackupSettings()
+                NotificationSettings()
                 RitualSettings()
                 LockSettings()
                 Section("How it works") {
@@ -403,6 +412,10 @@ struct AboutView: View {
                     Label("Add a written note and photos that appear when you open it", systemImage: "photo.on.rectangle")
                     Label("Record a video instead of a voice message", systemImage: "video")
                     Label("Make a capsule for someone else and send it by Messages, AirDrop or email. The recipient opens the shared file in Dear Tomorrow", systemImage: "gift")
+                }
+                Section("Support") {
+                    Link("Contact CTNETWORK Studios", destination: URL(string: "mailto:Ctwonderworks@gmail.com")!)
+                    Text("Include your app version, iPhone model and iOS version. Please don’t send private capsules or recordings.").font(.footnote)
                 }
                 Section("Widgets") {
                     Text("Touch and hold your Home Screen, choose Edit, then Add Widget. Search for Dear Tomorrow and choose a countdown. For the Lock Screen, touch and hold it, choose Customize, then tap the widget area.")

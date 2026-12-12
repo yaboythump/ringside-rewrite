@@ -40,9 +40,12 @@ struct ComposeView: View {
 
     @EnvironmentObject private var store: CapsuleStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var recorder = VoiceRecorder()
     @StateObject private var player = VoicePlayer()
 
+    @State private var draftLoaded = false
+    @State private var draftFinished = false
     @State private var title = ""
     @State private var note = ""
     @State private var lockKind: LockKind = .date
@@ -80,7 +83,7 @@ struct ComposeView: View {
     }
 
     private var canSeal: Bool {
-        guard hasMessage, !sealing else { return false }
+        guard hasMessage, !sealing, !draftFinished else { return false }
         if forSomeone && recipientName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return false }
         if lockKind == .openWhen {
             return !openWhen.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -158,8 +161,16 @@ struct ComposeView: View {
         .onChange(of: recorder.state) { _, state in
             if state == .recorded, let url = recorder.fileURL { player.load(url) }
         }
-        .onDisappear { player.stop() }
+        .onDisappear { player.stop(); persistDraft() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { if recorder.state == .recording { recorder.stop() }; persistDraft() }
+        }
+        .task(id: draftState) {
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            if !Task.isCancelled { persistDraft() }
+        }
         .onAppear {
+            restoreDraft()
             if initialFocus == "Write" { noteFocused = true }
             if prompt == nil { prompt = initialPrompt }
             if title.isEmpty, let replyTo, let original = store.capsule(id: replyTo) {
@@ -449,11 +460,20 @@ struct ComposeView: View {
             let capsule = try store.seal(title: title, note: note, lock: lock, recording: file, duration: duration,
                                          photos: photos, prompt: prompt, replyTo: replyTo,
                                          isVideo: isVideo && file != nil, recipient: recipient)
+            draftFinished = true
+            try? FileManager.default.removeItem(at: CapsuleDraft.folder(replyTo: replyTo))
             recorder.discard()
             if let videoURL { try? FileManager.default.removeItem(at: videoURL) }
             videoURL = nil
             if recipient != nil {
-                let url = try store.exportFile(for: capsule, from: displayName)
+                let url: URL
+                do { url = try store.exportFile(for: capsule, from: displayName) }
+                catch {
+                    errorMessage = "Your memory is saved in the Vault, but sharing failed. You can send it again from capsule details."
+                    forSomeone = false
+                    dismiss()
+                    return
+                }
                 Task {
                     try? await Task.sleep(nanoseconds: 2_000_000_000)
                     shareItem = ShareFile(url: url)
@@ -472,7 +492,45 @@ struct ComposeView: View {
         }
     }
 
+    private var draftState: CapsuleDraft {
+        CapsuleDraft(title: title, note: note, lockKind: lockKind.rawValue, unlockDate: unlockDate,
+                     openWhen: openWhen, photos: photos, prompt: prompt, mediaMode: mediaMode.rawValue,
+                     forSomeone: forSomeone, recipient: recipientName,
+                     sourceID: (mediaMode == .video ? videoURL : recorder.fileURL)?.lastPathComponent,
+                     mediaName: mediaMode == .video ? (videoURL == nil ? nil : "video.mov") : (recorder.hasRecording ? "voice.m4a" : nil),
+                     duration: mediaMode == .video ? videoDuration : (recorder.hasRecording ? recorder.elapsed : 0))
+    }
+
+    private func persistDraft() {
+        guard draftLoaded, !draftFinished, recorder.state != .recording else { return }
+        do { try draftState.save(replyTo: replyTo, media: mediaMode == .video ? videoURL : recorder.fileURL) }
+        catch { errorMessage = "Couldn’t save your draft. Keep this screen open and free some storage before trying again." }
+    }
+
+    private func restoreDraft() {
+        guard !draftLoaded else { return }
+        defer { draftLoaded = true }
+        guard let draft = CapsuleDraft.load(replyTo: replyTo) else { return }
+        title = draft.title; note = draft.note
+        lockKind = LockKind(rawValue: draft.lockKind) ?? .date
+        unlockDate = draft.unlockDate; openWhen = draft.openWhen
+        photos = draft.photos; prompt = draft.prompt
+        mediaMode = MediaMode(rawValue: draft.mediaMode) ?? .voice
+        forSomeone = draft.forSomeone; recipientName = draft.recipient
+        if let name = draft.mediaName {
+            let source = CapsuleDraft.folder(replyTo: replyTo).appendingPathComponent(name)
+            if mediaMode == .voice { recorder.restore(from: source) }
+            else {
+                let url = FileManager.default.temporaryDirectory.appendingPathComponent("draft-\(UUID().uuidString).mov")
+                do { try FileManager.default.copyItem(at: source, to: url); videoURL = url; videoDuration = draft.duration }
+                catch { errorMessage = "Your draft text was restored, but the video could not be loaded." }
+            }
+        }
+    }
+
     private func close() {
+        draftFinished = true
+        try? FileManager.default.removeItem(at: CapsuleDraft.folder(replyTo: replyTo))
         player.stop()
         recorder.discard()
         if let videoURL { try? FileManager.default.removeItem(at: videoURL) }
@@ -613,5 +671,46 @@ struct WrapLayout: Layout {
             x += size.width + spacing
             rowHeight = max(rowHeight, size.height)
         }
+    }
+}
+
+
+private struct CapsuleDraft: Codable, Equatable {
+    var title: String
+    var note: String
+    var lockKind: String
+    var unlockDate: Date
+    var openWhen: String
+    var photos: [Data]
+    var prompt: String?
+    var mediaMode: String
+    var forSomeone: Bool
+    var recipient: String
+    var sourceID: String?
+    var mediaName: String?
+    var duration: TimeInterval
+
+    static func folder(replyTo: UUID?) -> URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Drafts", isDirectory: true)
+            .appendingPathComponent(replyTo?.uuidString ?? "new", isDirectory: true)
+    }
+    static func load(replyTo: UUID?) -> CapsuleDraft? {
+        guard let data = try? Data(contentsOf: folder(replyTo: replyTo).appendingPathComponent("draft.json")) else { return nil }
+        return try? JSONDecoder().decode(Self.self, from: data)
+    }
+    func save(replyTo: UUID?, media: URL?) throws {
+        let target = Self.folder(replyTo: replyTo)
+        let fm = FileManager.default
+        try fm.createDirectory(at: target, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
+        if let media, let mediaName {
+            let destination = target.appendingPathComponent(mediaName)
+            let size = try fm.attributesOfItem(atPath: media.path)[.size] as? Int
+            let oldSize = (try? fm.attributesOfItem(atPath: destination.path))?[.size] as? Int
+            if size != oldSize || Self.load(replyTo: replyTo)?.sourceID != sourceID {
+                try Data(contentsOf: media, options: .mappedIfSafe).write(to: destination, options: [.atomic, .completeFileProtection])
+            }
+        }
+        try JSONEncoder().encode(self).write(to: target.appendingPathComponent("draft.json"), options: [.atomic, .completeFileProtection])
     }
 }

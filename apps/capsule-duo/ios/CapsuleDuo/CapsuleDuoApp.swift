@@ -7,6 +7,7 @@ struct CapsuleDuoApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var store: CapsuleStore
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init() {
         if ProcessInfo.processInfo.arguments.contains("-CapsuleDemo") {
@@ -27,11 +28,13 @@ struct CapsuleDuoApp: App {
                 .environmentObject(store)
                 .preferredColorScheme(.dark)
                 .modifier(AppLockGate())
+                .transaction { if reduceMotion { $0.animation = nil; $0.disablesAnimations = true } }
                 .task { await DebugSnapshot.runIfAsked() }
                 .task { CloudBackup.shared.start(with: store) }
                 .onChange(of: scenePhase) { _, phase in
                     // Capsules become ready while the app is closed, so refresh the widgets.
                     if phase == .active || phase == .background { CloudBackup.shared.refreshWidgets() }
+                    if phase == .active { store.refreshReminders() }
                 }
         }
     }

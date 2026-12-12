@@ -93,6 +93,18 @@ final class VoiceRecorder: ObservableObject {
         if state != .denied { state = .idle }
     }
 
+    func restore(from source: URL) {
+        discard()
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("draft-\(UUID().uuidString).m4a")
+        do {
+            try FileManager.default.copyItem(at: source, to: url)
+            let preview = try AVAudioPlayer(contentsOf: url)
+            fileURL = url
+            elapsed = preview.duration
+            state = .recorded
+        } catch { state = .failed }
+    }
+
     /// Hands the draft file over (for sealing) without deleting it.
     func takeFile() -> URL? {
         let url = fileURL
