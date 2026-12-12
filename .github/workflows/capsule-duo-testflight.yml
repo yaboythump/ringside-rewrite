@@ -24,7 +24,7 @@ env:
   CD_PROJECT: apps/capsule-duo/ios/CapsuleDuo.xcodeproj
 
 concurrency:
-  group: ringside-capsule-duo-testflight-${{ github.ref }}-${{ github.event_name }}-${{ github.sha }}
+  group: ringside-capsule-duo-testflight-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -65,15 +65,26 @@ jobs:
           test "$(/usr/libexec/PlistBuddy -c 'Print NSExtension:NSExtensionPointIdentifier' "$widget/Info.plist")" = com.apple.widgetkit-extension
       - name: Open demo capsules in the simulator and keep screenshots
         run: |
-          set -uo pipefail
-          dev="$(xcrun simctl list devices available -j | python3 -c '
+          set -euo pipefail
+          read -r device_type runtime < <(xcrun simctl list devices available -j | python3 -c '
           import json,sys
           d=json.load(sys.stdin)["devices"]
-          names=[x for r,l in d.items() if "iOS" in r for x in l]
+          names=[dict(x,runtime=r) for r,l in d.items() if "iOS" in r for x in l]
           duo=[x for x in names if "Duo" in x["name"]]
           pick=(duo or [x for x in names if "Pro" in x["name"]] or names)[0]
-          print(pick["udid"], pick["name"], file=sys.stderr)
-          print(pick["udid"])')"
+          print(pick["name"], file=sys.stderr)
+          print(pick["deviceTypeIdentifier"],pick["runtime"])')
+          dev="$(xcrun simctl create "Dear Tomorrow CI $GITHUB_RUN_ID" "$device_type" "$runtime")"
+          duo="$dev"
+          standard=""
+          cleanup_simulators() {
+            for owned_device in "$duo" "$standard"; do
+              [ -n "$owned_device" ] || continue
+              xcrun simctl shutdown "$owned_device" >/dev/null 2>&1 || true
+              xcrun simctl delete "$owned_device" >/dev/null 2>&1 || true
+            done
+          }
+          trap cleanup_simulators EXIT
           xcodebuild -project "$CD_PROJECT" -scheme CapsuleDuo -configuration Debug \
             -sdk iphonesimulator -destination "id=$dev" -derivedDataPath "$RUNNER_TEMP/sim" \
             CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/sim.log" 2>&1 || { grep -E "error:" "$RUNNER_TEMP/sim.log" | head -40; exit 1; }
@@ -97,8 +108,9 @@ jobs:
             cp "$data/tmp/debug-progress.txt" "$RUNNER_TEMP/shots/$name-debug.txt" 2>/dev/null || true
             cat "$data/tmp/debug-progress.txt" 2>/dev/null || true
             if [ ! -s "$data/tmp/snapshot-2.png" ]; then
-              xcrun simctl io "$dev" screenshot "$RUNNER_TEMP/shots/$name-native.png" || true
+              xcrun simctl io "$dev" screenshot --display=1 "$RUNNER_TEMP/shots/$name-native.png" || true
               xcrun simctl spawn "$dev" log show --last 2m --predicate 'process == "CapsuleDuo"' --style compact 2>/dev/null | tail -60 || true
+              return 1
             fi
             cat "$data/tmp/layout.txt" 2>/dev/null || true
             for f in "$data"/tmp/snapshot-*.png; do
@@ -124,8 +136,8 @@ jobs:
           run vault -CapsuleDemo -CapsuleVault
           run settings -CapsuleDemo -CapsuleSettings
           run welcome -CapsuleDemo -CapsuleWelcome
-          standard="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; a=[x for k,v in json.load(sys.stdin)["devices"].items() if "iOS" in k for x in v if "Duo" not in x["name"] and "iPhone" in x["name"]]; print(next((x["udid"] for x in a if "Pro Max" in x["name"]), a[0]["udid"]))')"
-          duo="$dev"
+          read -r standard_type standard_runtime < <(xcrun simctl list devices available -j | python3 -c 'import json,sys; a=[dict(x,runtime=k) for k,v in json.load(sys.stdin)["devices"].items() if "iOS" in k for x in v if "Duo" not in x["name"] and "iPhone" in x["name"]]; p=next((x for x in a if "Pro Max" in x["name"]),a[0]); print(p["deviceTypeIdentifier"],p["runtime"])')
+          standard="$(xcrun simctl create "Dear Tomorrow Standard CI $GITHUB_RUN_ID" "$standard_type" "$standard_runtime")"
           if [ "$standard" != "$duo" ]; then
             dev="$standard"
             xcrun simctl boot "$dev" || true
