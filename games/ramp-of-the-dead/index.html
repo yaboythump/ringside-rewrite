@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Ramp of the Dead</title>
+<meta name="claude:search" content="A 3D crowd-shooter runner game. Drag to steer a squad of masked luchadores up an arena ramp, pass through number gates to grow the squad, blast barrels, mow down hordes of zombie wrestlers and beat a giant boss. Levels, coins and upgrades. Similar to gate-runner and zombie lane-shooter mobile ad games.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#4a1219;color:#fff;font:17px/1.35 "Lilita One",Impact,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#hud{position:fixed;inset:0 0 auto;padding:12px 14px;display:flex;gap:12px;align-items:center;pointer-events:none;text-shadow:0 2px 0 #0008}
+#hud button{pointer-events:auto;background:#1d0a0dcc;border-radius:12px;min-width:44px;height:44px;padding:0 10px;font-size:15px}
+#bar{flex:1;height:14px;border-radius:9px;background:#1d0a0dcc;overflow:hidden;max-width:420px;margin:auto}
+#fill{height:100%;width:0;background:#ffc21a}
+#boss{position:fixed;top:68px;left:50%;width:min(76vw,380px);transform:translateX(-50%);text-align:center;font-size:20px;text-shadow:0 2px 0 #000;pointer-events:none}
+#boss div{height:18px;border:3px solid #1d0a0d;border-radius:11px;background:#1d0a0d;overflow:hidden}
+#boss i{display:block;height:100%;background:#f0332b}
+#num{position:fixed;left:0;top:0;font-size:38px;pointer-events:none;-webkit-text-stroke:7px #1d0a0d;paint-order:stroke fill}
+.pop{position:fixed;font-size:42px;pointer-events:none;-webkit-text-stroke:7px #1d0a0d;paint-order:stroke fill;animation:up .9s ease-out forwards;white-space:nowrap}
+@keyframes up{from{transform:translate(-50%,0) scale(.6)}25%{transform:translate(-50%,-26px) scale(1.15)}to{transform:translate(-50%,-90px);opacity:0}}
+#ui{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:76px 16px 28px;text-align:center}
+#ui>*{width:100%;max-width:440px}
+h1{margin:0;font-size:clamp(50px,15vw,76px);line-height:.88;font-weight:400;-webkit-text-stroke:12px #1d0a0d;paint-order:stroke fill;color:#ffc21a;transform:rotate(-3deg)}
+#msg{display:inline-block;margin:18px 0 0;padding:10px 16px;border-radius:14px;background:#1d0a0de6;font-size:18px}
+#ups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+#ups button{background:#1d0a0dee;border-radius:14px;padding:10px 4px;min-height:92px;font-size:16px}
+#ups small{display:block;font-size:14px;color:#f3cfc4}#ups b{display:block;color:#ffc21a;font-weight:400;font-size:18px}
+#ups button:disabled{color:#c9aaa4;cursor:default}#ups button:disabled b{color:#b99548}
+#go{width:100%;min-height:64px;border-radius:18px;background:#ffc21a;color:#1d0a0d;font-size:28px;box-shadow:0 6px 0 #b56f00}
+#go:active{transform:translateY(5px);box-shadow:0 1px 0 #b56f00}
+[hidden]{display:none!important}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="lv">Level 1</span><div id="bar"><div id="fill"></div></div><span id="coins">0 coins</span><button id="pause" hidden>Pause</button><button id="snd">Sound on</button></div>
+<div id="boss" hidden><span></span><div><i></i></div></div>
+<div id="num" hidden></div>
+<div id="ui"><div><h1 id="ttl">Ramp of the Dead</h1><p id="msg">Drag to steer. Your squad fires on its own. Shoot a gate to raise its number, then run through it.</p></div>
+<div><div id="ups"></div><button id="go">Start</button></div></div>
+<script src="three.min.js"></script>
+<script src="game.js"></script>
+</body></html>
