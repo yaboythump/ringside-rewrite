@@ -17,7 +17,15 @@ capsule_capture() {
   local capsule_device="$1" capsule_name="$2"; shift 2
   local capsule_bundle=com.ctnetworkstudios.capsuleduo capsule_data capsule_launch capsule_pid
   capsule_tool 30 xcrun simctl terminate "$capsule_device" "$capsule_bundle" >/dev/null 2>&1 || true
+  # Bound accumulated simulator load during the long Duo capture sequence.
+  if [ "$capsule_name" = welcome ]; then
+    capsule_tool 90 xcrun simctl shutdown "$capsule_device" || return 1
+    capsule_tool 180 xcrun simctl bootstatus "$capsule_device" -b || return 1
+  fi
   capsule_data="$(capsule_tool 60 xcrun simctl get_app_container "$capsule_device" "$capsule_bundle" data)" || return 1
+  if [ "$capsule_name" = selftest ]; then
+    rm -f "$capsule_data/tmp/selftest.json" || return 1
+  fi
   rm -f "$capsule_data"/tmp/snapshot-*.png "$capsule_data/tmp/debug-progress.txt" "$capsule_data/tmp/layout.txt"
   if ! capsule_launch="$(capsule_tool 120 xcrun simctl launch "$capsule_device" "$capsule_bundle" -CapsuleDemo -CapsuleSnapshot "$@")"; then
     capsule_diagnostics "$capsule_device" "$capsule_name" "$capsule_data"; return 1
