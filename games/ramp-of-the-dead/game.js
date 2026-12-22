@@ -10,9 +10,10 @@ const BOSSES=['The Undertow','Grave Digger Gus','Mortis Maximus','Big Rot','El P
 /* ---------- save ---------- */
 const KEY='ramp-of-the-dead-v1';
 let save={level:1,coins:0,squad:0,power:0,rate:0,mute:false};
+const native=window.RampNative; // present only inside the iPhone app
 const load=d=>{for(const k in save)if(d&&typeof d[k]===typeof save[k])save[k]=d[k]};
-try{load(JSON.parse(localStorage.getItem(KEY)))}catch{}
-const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch{}};
+try{load(JSON.parse(native?native.getItem(KEY):localStorage.getItem(KEY)))}catch{}
+const store=()=>{try{const s=JSON.stringify(save);native?native.setItem(KEY,s):localStorage.setItem(KEY,s)}catch{}};
 window.claude?.hot?.snapshot?.(()=>save);
 
 /* ---------- scene ---------- */
@@ -145,7 +146,8 @@ function makeBoss(L,hp){
 
 /* ---------- sound ---------- */
 let ac;const snd=(f,f2,d,v=.1,type='square')=>{if(save.mute||!ac||ac.state!=='running')return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)};
-const wake=()=>{try{ac=ac||new(window.AudioContext||webkitAudioContext)();if(ac.state!=='running')ac.resume().catch(()=>{})}catch{}};
+let buzzed=0;const buzz=()=>{if(native&&clock-buzzed>.12){buzzed=clock;native.haptic()}};
+const wake=()=>{try{native?.activateAudio();ac=ac||new(window.AudioContext||webkitAudioContext)();if(ac.state!=='running')ac.resume().catch(()=>{})}catch{}};
 
 /* ---------- game state ---------- */
 let phase='title',paused=false,items=[],zoms=[],shots=[],bits=[],plan=[],boss=null,n=5,px=0,tx=0,dist=0,total=1,gun=0,cool=0,clock=0,shake=0,kills=0,flash=0,endT=0,popT=0;
@@ -184,7 +186,7 @@ function plot(L){
   total=d+12;plan.sort((a,b)=>a[0]-b[0]);return base;
 }
 function start(){
-  clear();n=plot(save.level);px=tx=gun=kills=cool=endT=0;gMat.color.set(WEAPONS[0]);dist=26; // open with the first gate already in range
+  clear();buzzed=0;n=plot(save.level);px=tx=gun=kills=cool=endT=0;gMat.color.set(WEAPONS[0]);dist=26; // open with the first gate already in range
   phase='run';paused=false;
   $('ui').hidden=true;$('num').hidden=false;$('pause').hidden=false;$('pause').textContent='Pause';hud();
 }
@@ -207,7 +209,7 @@ const v3=new T.Vector3();
 function screen(x,y,z){v3.set(x,y,z).project(cam);return[(v3.x+1)/2*innerWidth,(1-v3.y)/2*innerHeight]}
 function pop(txt,col){const e=document.createElement('div'),[a,b]=screen(px,2,0);e.className='pop';e.textContent=txt;e.style.cssText=`left:${clamp(a,70,innerWidth-70)}px;top:${b-30}px;color:${col}`;document.body.append(e);setTimeout(()=>e.remove(),950)}
 function burst(x,y,z,c,k,f=4){for(let i=0;i<k&&bits.length<MAXP;i++)bits.push({x,y,z,vx:(R()-.5)*f,vy:R()*f,vz:(R()-.5)*f,t:.35+R()*.35,c})}
-function lose(k){k=Math.min(n,k);n-=k;for(let i=0;i<Math.min(k,5);i++)burst(px+(R()-.5)*radius(),.8,(R()-.5)*radius(),0x12b5b0,4);if(k)snd(220,110,.09,.06);if(n<=0&&phase==='run'){n=0;finish(false)}}
+function lose(k){k=Math.min(n,k);n-=k;if(k)buzz();for(let i=0;i<Math.min(k,5);i++)burst(px+(R()-.5)*radius(),.8,(R()-.5)*radius(),0x12b5b0,4);if(k)snd(220,110,.09,.06);if(n<=0&&phase==='run'){n=0;finish(false)}}
 function kill(z){z.dead=.0001;z.vy=2.5+R()*3;z.vz=-3-R()*5;kills++;burst(z.x,.9,z.z,R()<.5?0x9dbb74:0xb8323c,3);if(clock-popT>.05){popT=clock;snd(170+R()*80,60,.08,.045)}}
 
 /* ---------- simulation ---------- */
@@ -250,7 +252,7 @@ function step(dt){
       if(i.kind==='barrel'){if(z>-r-.6&&z<r&&Math.abs(px-i.x)<r+.8){i.gone=1;burst(i.x,1,z,0xb5652d,20,8);shake=.6;lose(Math.max(3,Math.ceil(n*.35)));pop('Crash!','#ff6a5e')}}
       else{const hit=i.small?Math.abs(px-i.x)<i.w/2+r*.7:(px>=0)===(i.x>0);
         if(hit&&z<1){i.gone=1;if(i.pair)i.pair.gone=1;const a=n,v=Math.round(i.v);if(i.mul)n=Math.ceil(n*i.mul);else if(v<0)lose(-v);else n+=v;
-          if(phase==='run'){if(!i.small)pop(gateText(i),v<0?'#ff6a5e':'#7fd0ff');if(n>a){snd(i.small?880:520,i.small?1300:1050,.14,.08,'triangle');flash=.2}else snd(200,90,.25,.12,'sawtooth')}}}
+          if(phase==='run'){if(!i.small){buzz();pop(gateText(i),v<0?'#ff6a5e':'#7fd0ff')}if(n>a){snd(i.small?880:520,i.small?1300:1050,.14,.08,'triangle');flash=.2}else snd(200,90,.25,.12,'sawtooth')}}}
     }
     if(z>8)i.gone=1;
   }
