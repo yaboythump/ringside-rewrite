@@ -49,7 +49,7 @@ begin
   end
   result[:updated] << 'English description, keywords, promotional text, support and marketing URLs'
   infos = api.call('GET', "apps/#{app['id']}/appInfos")
-  info = infos.find { |i| i.dig('attributes','appStoreState') == 'PREPARE_FOR_SUBMISSION' } || infos.first
+  info = infos.find { |i| i.dig('attributes','appStoreState') == 'PREPARE_FOR_SUBMISSION' }
   if info
     info_locales = api.call('GET', "appInfos/#{info['id']}/appInfoLocalizations")
     info_locale = info_locales.find { |l| l.dig('attributes','locale') == 'en-US' }
@@ -58,7 +58,13 @@ begin
       result[:updated] << 'Subtitle and privacy policy URL'
     end
   end
-  result[:blocked] << 'Exact Dear Tomorrow listing name rejected as already used; owner variant decision required'
+  raise 'No editable US app information found' unless info && info_locale
+  name = 'Dear Tomorrow: Time Capsule'
+  path = "appInfoLocalizations/#{info_locale['id']}"
+  api.call('PATCH', path, {type:'appInfoLocalizations',id:info_locale['id'],attributes:{name:name}})
+  saved = api.call('GET', path)
+  raise 'Store name readback failed' unless saved.dig('attributes','name') == name
+  result[:updated] << "Verified store name: #{name}"
   result[:blocked] << 'Banking and W-9 incomplete; Paid Apps Agreement pending user info at last browser verification'
   result[:blocked] << 'Age rating, content rights, privacy questionnaire and review contact require final verification'
 rescue => e
