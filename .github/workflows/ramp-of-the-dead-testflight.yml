@@ -52,7 +52,7 @@ jobs:
           name: ramp-of-the-dead-offline-preview
           path: ${{ runner.temp }}/ramp-of-the-dead.html
   verify:
-    runs-on: ${{ github.ref == 'refs/heads/main' && 'xcode-27' || 'macos-26' }}
+    runs-on: ${{ github.event_name != 'pull_request' && 'xcode-27' || 'macos-26' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -63,7 +63,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$RAMP_SOURCE"
-          if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+          if [[ "$GITHUB_EVENT_NAME" != "pull_request" ]]; then
             export DEVELOPER_DIR=/Applications/Xcode_27.1.app/Contents/Developer
           fi
           python3 games/ramp-of-the-dead/build.py "$RUNNER_TEMP/ramp-of-the-dead-verify.html"
