@@ -1,43 +1,60 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Ramp of the Dead</title>
-<meta name="claude:search" content="A 3D crowd-shooter runner game. Drag to steer a squad of masked luchadores up an arena ramp, pass through number gates to grow the squad, blast barrels, mow down hordes of zombie wrestlers and beat a giant boss. Levels, coins and upgrades. Similar to gate-runner and zombie lane-shooter mobile ad games.">
+<meta name="claude:search" content="A 3D crowd-shooter runner game. Drag to steer a squad of masked luchadores up an arena ramp, pass number gates to grow the squad, swap between seven weapons, grab power-ups, dodge traps, mow down zombie wrestlers and beat giant bosses. Levels, coins, upgrades and an arsenal. Similar to gate-runner and zombie lane-shooter mobile ad games.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
 @font-face{font-family:"Lilita One";src:url(lilita-one.woff2) format("woff2")}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;overflow:hidden;background:#4a1219;color:#fff;font:17px/1.35 "Lilita One",Impact,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#1a060c;color:#fff;font:17px/1.3 "Lilita One",Impact,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+:root{--top:max(12px,env(safe-area-inset-top));--low:max(20px,env(safe-area-inset-bottom));--dark:#14060ae6}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid #fff;outline-offset:3px}
-#hud{position:fixed;inset:0 0 auto;padding:max(12px,env(safe-area-inset-top)) 14px 0;display:flex;gap:12px;align-items:center;pointer-events:none;text-shadow:0 2px 0 #0008}
-#hud button{pointer-events:auto;background:#1d0a0dcc;border-radius:12px;min-width:44px;height:44px;padding:0 10px;font-size:15px}
-#bar{flex:1;height:14px;border-radius:9px;background:#1d0a0dcc;overflow:hidden;max-width:420px;margin:auto}
+#hud{position:fixed;inset:0 0 auto;padding:var(--top) 14px 0;display:flex;gap:10px;align-items:center;pointer-events:none;text-shadow:0 2px 0 #000}
+#hud button{pointer-events:auto;background:var(--dark);border-radius:12px;min-width:44px;height:44px;padding:0 10px;font-size:15px}
+#bar{flex:1;height:14px;border-radius:9px;background:var(--dark);overflow:hidden;max-width:420px;margin:auto}
 #fill{height:100%;width:0;background:#ffc21a}
-#boss{position:fixed;top:calc(56px + max(12px,env(safe-area-inset-top)));left:50%;width:min(76vw,380px);transform:translateX(-50%);text-align:center;font-size:20px;text-shadow:0 2px 0 #000;pointer-events:none}
-#boss div{height:18px;border:3px solid #1d0a0d;border-radius:11px;background:#1d0a0d;overflow:hidden}
-#boss i{display:block;height:100%;background:#f0332b}
-#num{position:fixed;left:0;top:0;font-size:38px;pointer-events:none;-webkit-text-stroke:7px #1d0a0d;paint-order:stroke fill}
-.pop{position:fixed;font-size:42px;pointer-events:none;-webkit-text-stroke:7px #1d0a0d;paint-order:stroke fill;animation:up .9s ease-out forwards;white-space:nowrap}
-@keyframes up{from{transform:translate(-50%,0) scale(.6)}25%{transform:translate(-50%,-26px) scale(1.15)}to{transform:translate(-50%,-90px);opacity:0}}
-#ui{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(64px + max(12px,env(safe-area-inset-top))) 16px max(28px,env(safe-area-inset-bottom));text-align:center}
+#boss{position:fixed;top:calc(54px + var(--top));left:50%;width:min(80vw,400px);transform:translateX(-50%);text-align:center;font-size:21px;text-shadow:0 2px 0 #000,0 0 8px #000;pointer-events:none}
+#boss div{height:20px;border:3px solid #14060a;border-radius:11px;background:#14060a;overflow:hidden}
+#boss i{display:block;height:100%;background:linear-gradient(#ff6a4a,#d91f1f)}
+#chips{position:fixed;left:14px;bottom:var(--low);display:flex;flex-direction:column;gap:6px;pointer-events:none;align-items:flex-start}
+#chips div{background:var(--dark);border-radius:11px;padding:6px 11px;font-size:16px;border-left:6px solid var(--c)}
+#fin{position:fixed;right:14px;bottom:var(--low);width:88px;height:88px;border-radius:50%;background:conic-gradient(#ffc21a var(--p,0%),#14060ae6 0);padding:7px;font-size:15px;line-height:1.05}
+#fin span{display:grid;place-items:center;height:100%;border-radius:50%;background:#3a0f18;color:#c9aaa4}
+#fin.on span{background:#e0221f;color:#fff}#fin.on{animation:beat .5s infinite alternate}
+@keyframes beat{to{transform:scale(1.1)}}
+#num{position:fixed;left:0;top:0;font-size:36px;pointer-events:none;-webkit-text-stroke:7px #14060a;paint-order:stroke fill}
+#combo{position:fixed;right:16px;top:calc(120px + var(--top));font-size:26px;color:#ffc21a;pointer-events:none;text-align:right;-webkit-text-stroke:6px #14060a;paint-order:stroke fill}
+.pop{position:fixed;font-size:38px;pointer-events:none;-webkit-text-stroke:7px #14060a;paint-order:stroke fill;animation:up .9s ease-out forwards;white-space:nowrap}
+.pop.big{font-size:clamp(34px,11vw,58px);animation-duration:1.5s}
+@keyframes up{from{transform:translate(-50%,0) scale(.5)}22%{transform:translate(-50%,-24px) scale(1.15)}70%{opacity:1}to{transform:translate(-50%,-84px);opacity:0}}
+#flash{position:fixed;inset:0;pointer-events:none;opacity:0;background:#fff}
+#ui{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(58px + var(--top)) 14px var(--low);text-align:center;overflow:auto}
 #ui>*{width:100%;max-width:440px}
-h1{margin:0;font-size:clamp(50px,15vw,76px);line-height:.88;font-weight:400;-webkit-text-stroke:12px #1d0a0d;paint-order:stroke fill;color:#ffc21a;transform:rotate(-3deg)}
-#msg{display:inline-block;margin:18px 0 0;padding:10px 16px;border-radius:14px;background:#1d0a0de6;font-size:18px}
-#ups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
-#ups button{background:#1d0a0dee;border-radius:14px;padding:10px 4px;min-height:92px;font-size:16px}
-#ups small{display:block;font-size:14px;color:#f3cfc4}#ups b{display:block;color:#ffc21a;font-weight:400;font-size:18px}
+h1{margin:0;font-size:clamp(46px,14vw,72px);line-height:.88;font-weight:400;-webkit-text-stroke:12px #14060a;paint-order:stroke fill;color:#ffc21a;transform:rotate(-3deg)}
+#msg{display:inline-block;margin:16px 0 0;padding:9px 15px;border-radius:14px;background:var(--dark);font-size:17px}
+#ups,#arms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:8px}
+#arms{grid-template-columns:repeat(4,minmax(0,1fr))}
+#ups button,#arms button{background:var(--dark);border-radius:13px;padding:8px 3px;min-height:80px;font-size:16px}
+#arms button{min-height:54px;font-size:15px;border-bottom:5px solid var(--c)}
+#arms button.sel{background:#fff;color:#14060a}
+small{display:block;font-size:13px;color:#f3cfc4}.sel small{color:#6b2b2b}#ups b{display:block;color:#ffc21a;font-weight:400;font-size:17px}
 #ups button:disabled{color:#c9aaa4;cursor:default}#ups button:disabled b{color:#b99548}
-#go{width:100%;min-height:64px;border-radius:18px;background:#ffc21a;color:#1d0a0d;font-size:28px;box-shadow:0 6px 0 #b56f00}
+#lab{margin:0 0 5px;font-size:15px;text-shadow:0 2px 0 #000,0 0 6px #000}
+#go{width:100%;min-height:60px;border-radius:18px;background:#ffc21a;color:#14060a;font-size:27px;box-shadow:0 6px 0 #b56f00}
 #go:active{transform:translateY(5px);box-shadow:0 1px 0 #b56f00}
 [hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){#fin.on{animation:none}}
 </style></head><body>
-<canvas id="c"></canvas>
+<canvas id="c"></canvas><div id="flash"></div>
 <div id="hud"><span id="lv">Level 1</span><div id="bar"><div id="fill"></div></div><span id="coins">0 coins</span><button id="pause" hidden>Pause</button><button id="snd">Sound on</button></div>
 <div id="boss" hidden><span></span><div><i></i></div></div>
-<div id="num" hidden></div>
-<div id="ui"><div><h1 id="ttl">Ramp of the Dead</h1><p id="msg">Drag to steer. Your squad fires on its own. Shoot a gate to raise its number, then run through it.</p></div>
-<div><div id="ups"></div><button id="go">Start</button></div></div>
+<div id="combo" hidden></div><div id="num" hidden></div><div id="chips" hidden></div>
+<button id="fin" hidden><span>Finisher</span></button>
+<div id="ui"><div><h1 id="ttl">Ramp of the Dead</h1><p id="msg">Drag to steer. Shoot gates to raise them, crack crates for weapons, dodge anything red.</p></div>
+<div><div id="ups"></div><p id="lab">Starting weapon</p><div id="arms"></div><button id="go">Start</button></div></div>
 <script src="three.min.js"></script>
+<script src="characters.js"></script>
 <script src="game.js"></script>
 </body></html>

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Ramp of the Dead characters</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0;background:#3a2330;color:#fff;font:16px/1.4 system-ui,sans-serif}canvas{display:block;width:100vw;height:100vh}#names{position:fixed;inset:0;pointer-events:none}#names span{position:absolute;transform:translateX(-50%);background:#14060acc;padding:3px 9px;border-radius:8px;white-space:nowrap}</style></head><body>
+<canvas id="c"></canvas><div id="names"></div>
+<script src="three.min.js"></script><script src="characters.js"></script>
+<script>
+{ // Design viewer: every model from characters.js on a turntable. Not part of the game.
+const T=THREE,C=CHARACTERS,shapes={ball:new T.SphereGeometry(1,12,9),hi:new T.SphereGeometry(1,24,16),tube:new T.CylinderGeometry(1,.86,1,10),box:new T.BoxGeometry(1,1,1),cone:new T.ConeGeometry(1,1,8)};
+const gl=new T.WebGLRenderer({canvas:document.getElementById('c'),antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(32,1,.1,100);scene.background=new T.Color(0x3a2330);
+scene.add(new T.HemisphereLight(0xffe9d8,0x35203a,.8));const k=new T.DirectionalLight(0xfff3df,.75);k.position.set(-5,9,12);scene.add(k);
+const model=(parts,x=0,y=0,z=0)=>{const g=new T.Group();for(const[s,c,px,py,pz,sx=1,sy=1,sz=1,rx=0,rz=0]of parts){const m=new T.Mesh(shapes[s],new T.MeshPhongMaterial({color:c,shininess:26,specular:0x17171c}));m.position.set(px,py,pz);m.scale.set(sx,sy,sz);m.rotation.set(rx,0,rz);g.add(m)}g.position.set(x,y,z);return g};
+const legs=(leg,x,y)=>[model(leg,-x,y),model(leg,x,y)],spin=[],tags=[];
+const show=(name,parts,x,y,scale,turn)=>{const g=new T.Group();g.add(...parts);g.position.set(x,y,0);g.scale.setScalar(scale);scene.add(g);spin.push([g,turn]);const s=document.createElement('span');s.textContent=name;document.getElementById('names').append(s);tags.push([s,x,y])};
+const hero=i=>[model(C.heroBody),model(C.heroCape,0,1.07,.23),model(C.guns[i],.23,.86,-.26),...legs(C.heroLeg,.12,.49)];
+show('Luchador, front',hero(0),-4.6,3.6,1.25,Math.PI);show('Luchador, back',hero(0),-2.3,3.6,1.25,0);
+show('Zombie A',[model(C.zombieA),...legs(C.zombieLeg,.12,.47)],0,3.6,1.25,0);show('Zombie B',[model(C.zombieB),...legs(C.zombieLeg,.12,.47)],2.3,3.6,1.25,0);show('Zombie A, back',[model(C.zombieA),...legs(C.zombieLeg,.12,.47)],4.6,3.6,1.25,Math.PI);
+['Blaster','Shotgun','Minigun','Flamer','Tesla','Rockets','Laser'].forEach((n,i)=>show(n,[model(C.guns[i])],-5.1+i*1.7,2.25,1.15,Math.PI*.62));
+for(let i=0;i<4;i++){const b=C.boss(i);show('Boss look '+(i+1),[model(b.body),model(b.arm,-1.3,3.1),model(b.arm,1.3,3.1),...legs(b.leg,.45,1.42)],-4.5+i*3,-1.9,.68,0)}
+const still=location.hash==='#still';
+function draw(t){const w=innerWidth,h=innerHeight;gl.setPixelRatio(Math.min(devicePixelRatio,2));gl.setSize(w,h,false);cam.aspect=w/h;cam.position.set(0,2.4,Math.max(14.5,14.5*1.5/cam.aspect));cam.lookAt(0,1.75,0);cam.updateProjectionMatrix();cam.updateMatrixWorld();
+ for(const[g,r]of spin)g.rotation.y=r+(still?-.35:t/1600);for(const[s,x,y]of tags){const v=new T.Vector3(x,y-.12,0).project(cam);s.style.left=(v.x+1)/2*w+'px';s.style.top=(1-v.y)/2*h+'px'}gl.render(scene,cam);if(!still)requestAnimationFrame(draw)}
+draw(0);if(still)addEventListener('resize',()=>draw(0))}
+</script></body></html>

@@ -7,7 +7,7 @@ import WebKit
 struct RampOfTheDeadApp: App {
     init() {
         do {
-            try AVAudioSession.sharedInstance().setCategory(.ambient)
+            try AVAudioSession.sharedInstance().setCategory(.playback, options: .mixWithOthers)
         } catch {
             NSLog("RampOfTheDead audio session could not be configured: %@", error.localizedDescription)
         }

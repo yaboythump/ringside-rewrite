@@ -22,6 +22,15 @@ AUTOPLAY = """() => { const G = rampGame; let x = 0;
     G.steer(x); G.step(1 / 60); }
   const phase = G.s.phase; for (let i = 0; i < 120; i++) G.step(1 / 60); return phase; }"""
 
+FEATURES = """() => { const G = rampGame, go = s => { for (let i = 0; i < s * 60; i++) G.step(1 / 60); };
+  for (let w = 0; w < G.WEAPONS.length; w++) { G.start(); G.setGun(w); go(5.5);
+    if (G.s.phase === 'run' && !G.s.zoms.length && !G.s.kills) return 'no zombies arrived';
+    if (!G.s.kills) return G.WEAPONS[w].name + ' never dropped a zombie'; }
+  for (const p of ['shield', 'rage', 'freeze', 'bomb', 'medic']) { G.start(); go(1); const n = G.s.n; G.take(p, 0, 0); go(.2);
+    if (p === 'medic' && G.s.n <= n) return 'medic added nobody'; }
+  G.start(); go(3.4); const before = G.s.kills; while (G.s.meter < G.s.need && G.s.phase === 'run') { G.s.zoms.length; G.take('bomb', 0, 0); G.take('medic', 0, 0); go(.5); }
+  G.finisher(); go(1.4); if (G.s.kills <= before) return 'finisher did nothing'; return ''; }"""
+
 with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
     built = Path(folder) / 'index.html'
     subprocess.run([sys.executable, str(ROOT / 'build.py'), str(built)], check=True)
@@ -47,6 +56,10 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         page.wait_for_timeout(300)
         assert page.evaluate('rampGame.s.dist') == before, 'pause must hold the run'
         page.locator('#pause').click()
+        page.wait_for_function("rampGame.audio === 'running'")
+        problem = page.evaluate(FEATURES)
+        assert not problem, problem
+        page.evaluate('rampGame.start()')
         outcome = page.evaluate(AUTOPLAY)
         assert outcome in ('win', 'lose'), outcome
         assert page.locator('#go').is_visible(), 'the next run must be offered'
