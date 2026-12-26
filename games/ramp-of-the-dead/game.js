@@ -90,11 +90,11 @@ scene.add(new T.HemisphereLight(0xffe9d8,0x35203a,.72));
 const key=new T.DirectionalLight(0xfff3df,.72);key.position.set(-5,12,9);scene.add(key);
 const rim=new T.DirectionalLight(0x7fd8ff,.85);rim.position.set(5,7,-12);scene.add(rim);
 
-/* merge simple coloured shapes: [geometry,colour,x,y,z,sx,sy,sz,rx,rz] */
+/* merge simple coloured shapes: [geometry or shape name from characters.js,colour,x,y,z,sx,sy,sz,rx,rz] */
 function build(parts){
   const pos=[],nor=[],col=[],m=new T.Matrix4(),q=new T.Quaternion(),c=new T.Color();
   for(const [g,k,x,y,z,sx=1,sy=1,sz=1,rx=0,rz=0] of parts){
-    const n=g.index?g.toNonIndexed():g.clone();
+    const G=typeof g==='string'?SHAPES[g]:g,n=G.index?G.toNonIndexed():G.clone();
     m.compose(new T.Vector3(x,y,z),q.setFromEuler(new T.Euler(rx,0,rz)),new T.Vector3(sx,sy,sz));n.applyMatrix4(m);
     for(const v of n.attributes.position.array)pos.push(v);for(const v of n.attributes.normal.array)nor.push(v);c.set(k);
     for(let i=0;i<n.attributes.position.count;i++)col.push(c.r,c.g,c.b);
@@ -103,7 +103,7 @@ function build(parts){
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));
   return g;
 }
-const ball=new T.SphereGeometry(1,12,9),hi=new T.SphereGeometry(1,24,16),tube=new T.CylinderGeometry(1,.86,1,10),box=new T.BoxGeometry(1,1,1),cone=new T.ConeGeometry(1,1,8);
+const ball=new T.SphereGeometry(1,12,9),hi=new T.SphereGeometry(1,24,16),tube=new T.CylinderGeometry(1,.86,1,10),box=new T.BoxGeometry(1,1,1),cone=new T.ConeGeometry(1,1,8),SHAPES={ball,hi,tube,box,cone},CH=window.CHARACTERS;
 const phong=()=>new T.MeshPhongMaterial({vertexColors:true,shininess:26,specular:0x17171c});
 const solid=phong(),many=phong(),tinted=phong(); // three r128 cannot share a material between plain, instanced and tinted meshes
 const dummy=new T.Object3D(),tint=new T.Color();
@@ -121,31 +121,15 @@ const done=(m,n)=>{m.count=n;m.instanceMatrix.needsUpdate=true;if(m.instanceColo
 
 /* ---------- characters ---------- */
 const SK=0xe8a06c,TE=0x0fc2bd,YE=0xffc21a,RE=0xf0332b,WH=0xffffff,DK=0x23232c;
-const heroBody=outline(inst(build([ // luchador from behind, facing -z
-  [ball,SK,0,.82,0,.27,.27,.19],[ball,SK,-.24,.98,0,.13,.13,.13],[ball,SK,.24,.98,0,.13,.13,.13],[ball,TE,0,.56,0,.22,.16,.18],[box,YE,0,.65,.0,.45,.08,.37],[ball,WH,0,.65,.18,.09,.07,.05],
-  [ball,TE,0,1.3,0,.25,.26,.25],[box,YE,0,1.4,.12,.07,.32,.26],[cone,YE,0,1.6,.02,.05,.2,.16],[ball,WH,0,1.28,-.17,.19,.12,.1],[ball,RE,-.2,1.32,.1,.07,.1,.1],[ball,RE,.2,1.32,.1,.07,.1,.1],
-  [tube,SK,-.29,.88,-.14,.085,.34,.085,1.15],[tube,SK,.29,.88,-.14,.085,.34,.085,1.15],[ball,WH,-.28,.8,-.3,.09,.09,.09],[ball,WH,.28,.8,-.3,.09,.09,.09]]),many,MAXS));
-const heroCape=inst(build([[box,YE,0,-.3,0,.48,.6,.04],[box,RE,0,-.3,.025,.15,.52,.03],[box,RE,0,-.58,.01,.48,.06,.045]]),many,MAXS);
-const heroLeg=inst(build([[tube,TE,0,-.15,0,.11,.34,.11],[tube,WH,0,-.37,0,.105,.2,.12],[box,WH,0,-.46,-.05,.18,.1,.28]]),many,MAXS*2);
-const P=PI/2,GUNS=[
-  [[tube,DK,0,0,-.3,.09,.7,.09,P],[tube,TE,0,0,-.62,.12,.12,.12,P],[box,WH,0,.1,-.15,.06,.08,.3]],
-  [[tube,DK,-.07,0,-.3,.075,.75,.075,P],[tube,DK,.07,0,-.3,.075,.75,.075,P],[box,0x9a5427,0,-.03,.05,.16,.14,.34]],
-  [[tube,0x6b6f7d,0,0,-.42,.05,.9,.05,P],[tube,0x9ea3b2,-.08,.05,-.42,.045,.9,.045,P],[tube,0x9ea3b2,.08,.05,-.42,.045,.9,.045,P],[tube,0x9ea3b2,0,-.09,-.42,.045,.9,.045,P],[tube,DK,0,0,-.05,.17,.3,.17,P]],
-  [[tube,0xd9201f,0,0,-.05,.14,.4,.14,P],[tube,DK,0,0,-.45,.07,.5,.07,P],[tube,YE,0,0,-.72,.11,.1,.11,P]],
-  [[tube,0x5a3fa8,0,0,-.2,.09,.6,.09,P],[ball,0xc9a8ff,0,0,-.62,.15,.15,.15],[tube,0xc9a8ff,0,0,-.3,.15,.05,.15,P],[tube,0xc9a8ff,0,0,-.42,.14,.05,.14,P]],
-  [[tube,0x4d6b3c,0,.04,-.2,.15,1.05,.15,P],[tube,DK,0,.04,-.7,.18,.1,.18,P],[cone,RE,0,.04,-.82,.12,.24,.12,-P]],
-  [[box,WH,0,0,-.25,.14,.17,.75],[box,0x2fe07a,0,.05,-.3,.17,.05,.6],[tube,DK,0,0,-.68,.07,.2,.07,P]]].map(build);
+const heroBody=outline(inst(build(CH.heroBody),many,MAXS));
+const heroCape=inst(build(CH.heroCape),many,MAXS);
+const heroLeg=inst(build(CH.heroLeg),many,MAXS*2);
+const P=PI/2,GUNS=CH.guns.map(build);
 const heroGun=inst(GUNS[0],many,MAXS);
 const ZG=0xa3c76e,ZD=0x84a853,HA=0x2b2420,EY=0xfff25a,GO=0x7a1420;
-const zomA=outline(inst(build([ // undead wrestler facing +z, reaching
-  [ball,ZG,0,.84,0,.29,.29,.2],[ball,0xc2303c,0,.56,0,.24,.17,.2],[box,GO,.06,.86,.17,.16,.05,.06],[box,GO,.06,.76,.17,.14,.05,.06],[box,GO,.06,.96,.16,.15,.05,.06],[box,0xc2303c,-.17,.92,.02,.09,.4,.38],
-  [ball,ZG,0,1.27,.06,.23,.25,.22],[ball,HA,0,1.38,-.01,.235,.17,.21],[ball,EY,-.09,1.31,.25,.05,.05,.04],[ball,EY,.09,1.31,.25,.05,.05,.04],[box,0x32090d,0,1.15,.25,.18,.09,.06],[box,WH,-.04,1.17,.285,.035,.05,.02],[box,WH,.05,1.13,.285,.035,.05,.02],
-  [tube,ZG,-.31,1,.28,.085,.6,.085,1.45],[tube,ZD,.31,.95,.26,.085,.56,.085,1.75],[ball,ZD,-.31,1.03,.6,.1,.08,.11],[ball,ZG,.31,.9,.55,.1,.08,.11]]),tinted,MAXZ,1));
-const zomB=outline(inst(build([ // mohawk, vest, lurching arm
-  [ball,ZG,0,.84,0,.28,.3,.2],[ball,0x2d4fae,0,.56,0,.25,.18,.21],[box,0x35303a,-.17,.88,.02,.2,.46,.42],[box,0x35303a,.17,.88,.02,.2,.46,.42],[box,YE,0,.66,.16,.2,.09,.08],
-  [ball,ZG,0,1.27,.06,.22,.25,.22],[box,0xff4fa0,0,1.52,-.02,.06,.2,.34],[ball,EY,-.09,1.31,.25,.055,.055,.04],[ball,0xff5a3a,.09,1.31,.25,.04,.04,.04],[box,0x32090d,0,1.14,.25,.2,.11,.06],[box,WH,0,1.18,.285,.12,.03,.02],
-  [tube,ZG,-.33,.8,.06,.09,.56,.09,.4],[tube,ZG,.31,1.05,.28,.085,.6,.085,1.3],[ball,ZD,-.33,.56,.16,.1,.1,.1],[ball,ZD,.31,1.14,.58,.1,.08,.11]]),tinted,MAXZ,1));
-const zomLeg=inst(build([[tube,ZD,0,-.14,0,.115,.32,.115],[tube,DK,0,-.37,0,.12,.22,.12],[box,DK,0,-.46,.05,.19,.1,.29]]),many,MAXZ*2);
+const zomA=outline(inst(build(CH.zombieA),tinted,MAXZ,1));
+const zomB=outline(inst(build(CH.zombieB),tinted,MAXZ,1));
+const zomLeg=inst(build(CH.zombieLeg),many,MAXZ*2);
 const disc=new T.CircleGeometry(.4,14);disc.rotateX(-PI/2);
 const shade=inst(disc,new T.MeshBasicMaterial({color:0x0c0408,transparent:true,opacity:.42,depthWrite:false}),MAXZ+MAXS);
 
@@ -242,12 +226,9 @@ const rollerGeo=build([[new T.CylinderGeometry(.42,.42,3,14),0x9aa0ae,0,0,0,1,1,
 function addRoller(z,x,move){const g=new T.Group(),b=new T.Mesh(rollerGeo,solid);b.position.y=.62;const warn=new T.Mesh(new T.PlaneGeometry(3.2,1.8),warnMat);warn.rotation.x=-P;warn.position.y=.04;g.add(b,warn);g.position.set(x,0,z);scene.add(g);items.push({kind:'roller',g,b,x,x0:x,w:3,move,ph:R()*6})}
 const warnMat=glowMat();warnMat.color.set(0xff1a1a);warnMat.opacity=.4;
 function makeBoss(L,hp){
-  const v=(L-1)%4,skin=[0x9cc06a,0x9aa2ba,0xc79468,0xa988b8][v],suit=[0xc4242f,0x2f6fd0,0xe88a00,0x18996a][v],g=new T.Group(),limb=(geo,x,y)=>{const p=new T.Group(),m=new T.Mesh(geo,solid),o=new T.Mesh(geo,bossInk);p.add(m,o);p.position.set(x,y,0);g.add(p);return p};
-  const hat=[[[cone,WH,-.42,4.25,.1,.13,.6,.13,0,.6],[cone,WH,.42,4.25,.1,.13,.6,.13,0,-.6]],[[box,DK,0,4.28,.1,1.15,.08,1.15],[tube,DK,0,4.6,.1,.42,.6,.42],[box,suit,0,4.38,.1,.88,.12,.88]],[...[0,1,2,3,4].map(i=>[cone,YE,0,4.4-Math.abs(i-1.5)*.08,.45-i*.22,.09,.55,.14])],[[tube,YE,0,4.2,.1,.46,.3,.46],...[0,1,2,3,4,5].map(i=>[cone,YE,Math.sin(i*1.05)*.42,4.45,.1+Math.cos(i*1.05)*.42,.1,.3,.1])]][v];
-  limb(build([[hi,skin,0,2.8,0,1.12,.88,.66],[hi,skin,-.42,2.95,.42,.5,.42,.3],[hi,skin,.42,2.95,.42,.5,.42,.3],[hi,skin,0,2.05,.05,.82,.74,.58],[hi,suit,0,1.5,0,.78,.45,.58],[box,DK,0,1.78,.1,1.6,.34,1.06],[hi,YE,0,1.8,.66,.42,.34,.1],[hi,suit,0,1.8,.74,.2,.18,.06],
-    [box,suit,-.5,2.6,.06,.2,1.55,1.3],[box,suit,.5,2.6,.06,.2,1.55,1.3],[box,GO,.2,2.3,.6,.5,.07,.1,0,.4],[box,GO,.2,2.12,.6,.45,.07,.1,0,.4],
-    [hi,skin,0,3.8,.18,.5,.54,.5],[hi,suit,0,3.95,.1,.53,.46,.52],[hi,EY,-.19,3.87,.6,.13,.1,.07],[hi,EY,.19,3.87,.6,.13,.1,.07],[box,0x2a0a0c,0,3.5,.62,.46,.22,.1],...[-.15,-.05,.06,.16].map((x,i)=>[cone,WH,x,3.5+(i%2?.06:-.06),.68,.045,.13,.045,i%2?PI:0]),...hat]),0,0);
-  const spikes=[0,1,2].map(i=>[cone,WH,(i-1)*.24,.46,0,.09,.34,.09,0,(1-i)*.4]),ag=build([[hi,skin,0,0,0,.52,.48,.48],[hi,suit,0,.12,0,.55,.42,.52],...spikes,[tube,skin,0,-.55,.05,.37,.9,.37],[hi,skin,0,-.98,.1,.33,.3,.33],[tube,skin,0,-1.3,.22,.33,.75,.33,-.35],[tube,DK,0,-1.42,.27,.37,.32,.37,-.35],[hi,skin,0,-1.8,.38,.42,.4,.42]]),lg=build([[tube,skin,0,-.35,0,.44,.8,.44],[tube,DK,0,-1,0,.42,.7,.42],[box,suit,0,-.72,.02,.9,.14,.9],[box,DK,0,-1.33,.14,.74,.28,1.05]]);
+  const look=CH.boss(L-1),g=new T.Group(),limb=(geo,x,y)=>{const p=new T.Group(),m=new T.Mesh(geo,solid),o=new T.Mesh(geo,bossInk);p.add(m,o);p.position.set(x,y,0);g.add(p);return p};
+  limb(build(look.body),0,0);
+  const ag=build(look.arm),lg=build(look.leg);
   const o={g,hp,max:hp,z:FAR,x:0,t:0,hit:0,next:1.6,L:limb(lg,-.45,1.42),R:limb(lg,.45,1.42),A:limb(ag,-1.3,3.1),B:limb(ag,1.3,3.1),name:BOSSES[(L-1)%BOSSES.length],size:1.45+Math.min(.5,L*.03)};
   g.position.z=FAR;scene.add(g);return o;
 }

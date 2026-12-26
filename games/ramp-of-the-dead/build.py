@@ -16,7 +16,7 @@ def swap(old, new):
 
 font = base64.b64encode((ROOT / 'lilita-one.woff2').read_bytes()).decode()
 swap('url(lilita-one.woff2)', f'url(data:font/woff2;base64,{font})')
-for name in ('three.min.js', 'game.js'):
+for name in ('three.min.js', 'characters.js', 'game.js'):
     source = (ROOT / name).read_text()
     if '</script' in source:
         raise SystemExit(f'{name} would end its inline script early')

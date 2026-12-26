@@ -42,6 +42,7 @@ jobs:
       - name: Test the offline build and mobile layout
         run: |
           node --check games/ramp-of-the-dead/game.js
+          node --check games/ramp-of-the-dead/characters.js
           python3 -m venv "$RUNNER_TEMP/ramp-venv"
           "$RUNNER_TEMP/ramp-venv/bin/pip" install 'playwright==1.58.0'
           "$RUNNER_TEMP/ramp-venv/bin/python" -m playwright install --with-deps chromium
