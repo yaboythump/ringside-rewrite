@@ -1,45 +1,49 @@
-# Designing the characters
+# Ringside Ramp — original roster and mobile layout
 
-Everything you see walking, and every gun, is built in **`characters.js`**. Change that file only.
-`game.js` animates whatever it finds there.
+The game retains the existing offline Three.js renderer and iOS bundle identifier;
+this branch replaces the zombie theme with original wrestling characters.
+No external character assets, real wrestler likenesses, copied masks or logos.
 
-![Current characters](characters.png)
+## Procedural models
 
-## How a model works
+`characters.js` defines three playable faction leaders (Crimson Vex, Volt Ace,
+Gold Rush), four giant opponents (The Iron King, Gutter Jack, Titan Maul, The
+Phantom), and two rival types. A model comprises vertex-coloured shapes
+`[shape, colour, x, y, z, width, height, depth, pitch, roll]`. Supported primitives
+are ball, box, tube and cone. Body is rooted at the floor; arms and legs have
+independent shoulder/hip pivots. All models face -Z and rotate for opponents.
+The model builder merges shapes; body, arms and legs animate independently.
+Keep recognizable large back markings, readable colors and distinct silhouettes.
+The playable formation has a cap on rendered fighters, smaller than its logical
+maximum, to keep the draw budget predictable.
 
-There are no 3D model or image files. A character is a list of simple shapes:
+## Match flow
 
-```js
-// [shape, colour, x, y, z, width, height, depth, tilt, roll]
-['ball', 0xe8a06c, 0, .82, 0, .27, .27, .19]
+- The ramp is a distinct simulation phase. Players steer across recruit and power
+  gates, auto-clash with rival factions, and build their finisher charge.
+- The boss waits in the ring with full health while the faction is on the ramp.
+  Reaching the ring triggers an entrance, then the bell and the interactive fight.
+- The career is ten matches. Nine wins earn the tenth, the championship against
+  The Iron King, who appears nowhere else. Defeats don't advance the record.
+  Winning the championship unlocks title defense.
+- The boss marks a red circle before each slam; steer out of it. A decided match
+  is saved at once, then the knockout and three-count play before the menu.
+- Duo uses one renderer and two scissored viewports: the upper camera faces the
+  stage, so the faction runs down towards the ring, which stays visible below. A compact mode shows one view at a time.
+- Auto uses the Duo layout when the shorter side is at least 560pt (the inner
+  display is about 626x890, the outer 466x678); or select Duo or Single.
+  The physical hinge position/pose and device performance must still be checked
+  on a real iPhone Duo. The native wrapper supports landscape and portrait.
+- A new local/native save key, ringside-ramp-v1, preserves the original game's
+  saved data. The same app bundle and TestFlight workflow are retained.
+
+## Verify
+
+```
+node --check games/ramp-of-the-dead/characters.js
+node --check games/ramp-of-the-dead/game.js
+python3 games/ramp-of-the-dead/tests/smoke.py
+python3 games/ramp-of-the-dead/build.py /tmp/ringside-ramp.html
 ```
 
-- **Shapes:** `ball`, `hi` (a smoother ball, for bosses), `tube`, `box`, `cone`.
-- **Size:** `ball` and `hi` sizes are a radius, so .27 is .54 wide. A `box` size is its full width. For `tube` and `cone`, width and depth are a radius and height is the full height.
-- **Position:** x is left/right, y is up, z is front/back. y = 0 is the floor for bodies.
-- **Colour:** `0xRRGGBB`. Tilt and roll are in radians, and may be left out.
-
-## What must stay the same
-
-| Part | Faces | Joint at 0,0,0 | Size | Shapes, about |
-|---|---|---|---|---|
-| `heroBody` | -z, away from the camera | floor | 1.7 tall, .8 wide | 25 |
-| `heroCape` | -z | top edge, hangs down | .6 long | 5 |
-| `heroLeg` | -z | hip | .5 long | 4 |
-| `guns` (7, in order) | barrel to -z | the grip | 1 long | 6 each |
-| `zombieA`, `zombieB` | +z, towards the player | floor | 1.6 tall, .9 wide | 25 each |
-| `zombieLeg` | +z | hip | .5 long | 4 |
-| `boss(look)` returns `body`, `arm`, `leg` | +z | floor, shoulder, hip | 4.5 tall | 40, 10, 5 |
-
-- Bodies have no legs, and boss bodies have no arms: those are separate so they can swing.
-- Keep the names, the order of `guns`, and four boss looks.
-- Hundreds of zombies are drawn at once on a phone, so stay near the shape counts.
-- The game tints zombies to mark their type (red runners, green bombers, purple chair throwers), so keep their skin fairly light.
-- The player sees the squad **from behind and above**. Put the detail on the back of the head, the shoulders and the cape.
-- Use original characters. No real wrestlers, and no copied masks, logos or costumes.
-
-## Check your work
-
-Open `characters.html` in a browser to see every model turning. Open `index.html` to play.
-Then run `node --check games/ramp-of-the-dead/characters.js`
-and `python3 games/ramp-of-the-dead/tests/smoke.py`.
+Open the built single-file preview offline. There is no network dependency.

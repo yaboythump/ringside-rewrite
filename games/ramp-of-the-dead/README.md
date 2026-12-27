@@ -1,18 +1,19 @@
-# Ramp of the Dead
+# Ringside Ramp
 
-A crowd-shooter for phone browsers. Drag to steer a luchador squad up an arena ramp,
-grow it through number gates, swap weapons, grab power-ups, survive the hordes and beat the boss.
+An arcade wrestling game, formerly Ramp of the Dead (folder, bundle ID and workflow keep the old name).
+Lead a faction down the entrance ramp, grow it through gates, clear rival factions, then fight the
+boss in the ring. Ten matches; the tenth is the championship.
 
-- Play: open `index.html` (no build step; the arrow keys or A/D also steer, P pauses).
-- `characters.js`: every character and gun. See `CHARACTERS.md` to redesign them; `characters.html` shows them all.
-- `game.js`: the game. Tuning is at the top, level layout is in `plot()`.
+- Play: open `index.html` (no build step; the arrow keys or A/D also steer, X strikes, Space is the finisher, Escape pauses).
+- `characters.js`: every wrestler. See `CHARACTERS.md` to redesign them; `characters.html` shows them all.
+- `game.js`: the game. Tuning is at the top, level layout is in `setupLevel()`.
 - `three.min.js`: three.js 0.128.0, MIT, see `THREE-LICENSE.txt`.
 - Progress is kept in the browser's localStorage.
-- `window.rampGame.step(1/60)` advances the simulation, for automated balance checks.
+- `window.ringsideRamp.step(1/60)` advances the simulation, for automated balance checks.
 
 ## iPhone app
 
-`ios/` wraps the game as an offline portrait iPhone app, `com.ctnetworkstudios.rampofthedead`.
+`ios/` wraps the game as an offline iPhone app, `com.ctnetworkstudios.rampofthedead`.
 `build.py` inlines every file into the single page the app bundles. Saves go through a small
 native bridge into Application Support.
 

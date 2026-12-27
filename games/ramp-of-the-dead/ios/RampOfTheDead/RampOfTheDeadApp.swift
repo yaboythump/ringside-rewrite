@@ -69,7 +69,8 @@ struct GameView: UIViewRepresentable {
 final class GameController: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     static let bridgeName = "rampGameBridge"
     private static let keys: Set<String> = [
-        "ramp-of-the-dead-v1"
+        "ramp-of-the-dead-v1",
+        "ringside-ramp-v1"
     ]
     private static let maximumSaveBytes = 512 * 1024
     let gameURL = Bundle.main.url(forResource: "index", withExtension: "html")

@@ -88,7 +88,7 @@ jobs:
           checks = {
               "bundle": info.get("CFBundleIdentifier") == os.environ["RAMP_BUNDLE"],
               "minimum iOS": info.get("MinimumOSVersion") == "17.0",
-              "orientation": info.get("UISupportedInterfaceOrientations") == ["UIInterfaceOrientationPortrait"],
+              "orientation": set(info.get("UISupportedInterfaceOrientations", [])) == {"UIInterfaceOrientationPortrait", "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"},
               "device family": info.get("UIDeviceFamily") == [1],
               "export declaration": info.get("ITSAppUsesNonExemptEncryption") is False,
               "privacy manifest": privacy.get("NSPrivacyTracking") is False,
