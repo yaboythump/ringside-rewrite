@@ -20,5 +20,6 @@ native bridge into Application Support.
 `.github/workflows/ramp-of-the-dead-testflight.yml` tests and compiles each change. It signs and
 uploads only from `main`, when run by hand with `upload` on or by a commit whose message contains
 `[testflight]`. The App Store Connect app record must exist first.
+Run it by hand with `inspect_latest` on to read Apple's status for the newest build without uploading.
 
 Check locally: `python3 games/ramp-of-the-dead/tests/smoke.py` (needs Python Playwright).
