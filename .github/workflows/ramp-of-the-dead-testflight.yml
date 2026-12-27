@@ -21,6 +21,11 @@ on:
         required: true
         type: boolean
         default: false
+      distribute_latest:
+        description: Give the internal tester group the latest processed build, without uploading
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -32,12 +37,12 @@ env:
   RAMP_PROJECT: games/ramp-of-the-dead/ios/RampOfTheDead.xcodeproj
 
 concurrency:
-  group: ramp-of-the-dead-testflight-${{ github.event.pull_request.head.ref || github.ref }}${{ inputs.inspect_latest && '-inspect' || '' }}
+  group: ramp-of-the-dead-testflight-${{ github.event.pull_request.head.ref || github.ref }}${{ (inputs.inspect_latest || inputs.distribute_latest) && '-inspect' || '' }}
   cancel-in-progress: false
 
 jobs:
   web:
-    if: ${{ !inputs.inspect_latest }}
+    if: ${{ !inputs.inspect_latest && !inputs.distribute_latest }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -59,7 +64,7 @@ jobs:
           name: ramp-of-the-dead-offline-preview
           path: ${{ runner.temp }}/ramp-of-the-dead.html
   verify:
-    if: ${{ !inputs.inspect_latest }}
+    if: ${{ !inputs.inspect_latest && !inputs.distribute_latest }}
     runs-on: ${{ github.event_name != 'pull_request' && 'xcode-27' || 'macos-26' }}
     timeout-minutes: 10
     steps:
@@ -107,8 +112,10 @@ jobs:
           PY
 
   upload:
-    if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && contains(github.event.head_commit.message, '[testflight]')) || (github.event_name == 'workflow_dispatch' && inputs.upload && !inputs.inspect_latest))
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && contains(github.event.head_commit.message, '[testflight]')) || (github.event_name == 'workflow_dispatch' && inputs.upload && !inputs.inspect_latest && !inputs.distribute_latest))
     needs: [web, verify]
+    outputs:
+      build: ${{ steps.testflight.outputs.build }}
     environment: ringside-testflight
     runs-on: xcode-27
     env:
@@ -120,6 +127,7 @@ jobs:
           ref: ${{ env.RAMP_SOURCE }}
           persist-credentials: false
       - name: Sign and upload the private beta build
+        id: testflight
         env:
           ASC_PRIVATE_KEY: ${{ secrets.RCC_ASC_PRIVATE_KEY }}
           DISTRIBUTION_PACKAGE: ${{ secrets.RCC_DISTRIBUTION_PACKAGE }}
@@ -324,6 +332,7 @@ jobs:
           plutil -insert manageAppVersionAndBuildNumber -bool NO "$export_options"
           xcodebuild -exportArchive -archivePath "$archive" \
             -exportPath "$RUNNER_TEMP/ramp-testflight-export" -exportOptionsPlist "$export_options" "${auth[@]}"
+          echo "build=$build_number" >> "$GITHUB_OUTPUT"
           RAMP_ASC_TOKEN="$token" RAMP_BUILD_NUMBER="$build_number" python3 - <<'PY'
           import json
           import os
@@ -366,17 +375,21 @@ jobs:
           PY
           unset token
 
+  # Reads Apple's status. After an upload, or when asked, also gives the build to the internal testers.
   inspect:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.inspect_latest
+    needs: upload
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.upload.result == 'success' || (github.event_name == 'workflow_dispatch' && (inputs.inspect_latest || inputs.distribute_latest))) }}
     environment: ringside-testflight
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 18
     steps:
       - name: Check the game’s Apple TestFlight build status
         env:
           ASC_PRIVATE_KEY: ${{ secrets.RCC_ASC_PRIVATE_KEY }}
           ASC_KEY_ID: ${{ secrets.RCC_ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.RCC_ASC_ISSUER_ID }}
+          UPLOADED_BUILD: ${{ needs.upload.outputs.build }}
+          DISTRIBUTE: ${{ !inputs.inspect_latest }}
         run: |
           set -euo pipefail
           umask 077
@@ -389,7 +402,7 @@ jobs:
           encode = ->(value) { Base64.urlsafe_encode64(value, padding: false) }
           now = Time.now.to_i
           header = encode.call(JSON.generate(alg: "ES256", kid: key_id, typ: "JWT"))
-          claims = encode.call(JSON.generate(iss: issuer, iat: now, exp: now + 600, aud: "appstoreconnect-v1"))
+          claims = encode.call(JSON.generate(iss: issuer, iat: now, exp: now + 1140, aud: "appstoreconnect-v1"))
           input = "#{header}.#{claims}"
           key = OpenSSL::PKey.read(File.binread(key_path))
           der = key.sign("SHA256", input)
@@ -401,6 +414,7 @@ jobs:
           RAMP_STATUS_TOKEN="$token" python3 - <<'PYTHON'
           import json
           import os
+          import time
           import urllib.error
           import urllib.parse
           import urllib.request
@@ -427,16 +441,24 @@ jobs:
           if len(apps) != 1:
               raise SystemExit("Expected exactly one matching app.")
           app = apps[0]["id"]
-          builds = rows(fetch("builds", {
-              "filter[app]": app,
-              "sort": "-uploadedDate", "limit": 1,
-              "fields[builds]": "version,processingState",
-          }))
+          uploaded = os.environ["UPLOADED_BUILD"]
+          distribute = os.environ["DISTRIBUTE"] == "true"
+          query = {"filter[app]": app, "sort": "-uploadedDate", "limit": 1,
+                   "fields[builds]": "version,processingState"}
+          if uploaded:
+              query["filter[version]"] = uploaded
+          for attempt in range(36 if distribute else 1):
+              if attempt:
+                  time.sleep(20)
+              builds = rows(fetch("builds", query))
+              if builds and builds[0]["attributes"]["processingState"] != "PROCESSING":
+                  break
           if len(builds) != 1:
               raise SystemExit("Expected exactly one matching iPhone build.")
           build = builds[0]
           build_version = build["attributes"]["version"]
-          print("Build", build_version, "processing:", build["attributes"]["processingState"])
+          state = build["attributes"]["processingState"]
+          print("Build", build_version, "processing:", state)
           detail = (fetch(f"builds/{build['id']}/buildBetaDetail") or {}).get("data") or {}
           print("TestFlight internal state:", detail.get("attributes", {}).get("internalBuildState", "unknown"))
           group_response = fetch("betaGroups", {
@@ -448,6 +470,7 @@ jobs:
           internal = [g for g in rows(group_response) if g["attributes"].get("isInternalGroup")]
           accessible = 0
           unknown = 0
+          missing = []
           for group in internal:
               if group["attributes"].get("hasAccessToAllBuilds"):
                   accessible += 1
@@ -461,6 +484,28 @@ jobs:
                   accessible += 1
               elif group_builds.get("links", {}).get("next"):
                   unknown += 1
+              else:
+                  missing.append(group["id"])
+          if distribute and not accessible:
+              if state != "VALID":
+                  raise SystemExit(f"::error::Build {build_version} is {state}, so testers were not given it.")
+              if len(internal) != 1 or len(missing) != 1:
+                  raise SystemExit("::error::Expected exactly one internal tester group; nothing was changed.")
+              request = urllib.request.Request(
+                  host + f"betaGroups/{missing[0]}/relationships/builds",
+                  data=json.dumps({"data": [{"type": "builds", "id": build["id"]}]}).encode(),
+                  headers={**headers, "Content-Type": "application/json"}, method="POST")
+              try:
+                  with urllib.request.urlopen(request, timeout=18):
+                      pass
+              except urllib.error.HTTPError as error:
+                  raise SystemExit(f"::error::Apple refused to add the build to the group (HTTP {error.code}).")
+              after = rows(fetch(f"betaGroups/{missing[0]}/builds", {"fields[builds]": "version", "limit": 200}))
+              if not any(candidate["id"] == build["id"] for candidate in after):
+                  raise SystemExit("::error::Apple accepted the request but the group does not list the build yet.")
+              accessible = 1
+              testers = fetch(f"betaGroups/{missing[0]}/betaTesters", {"fields[betaTesters]": "state", "limit": 200})
+              print(f"Build {build_version} was added to the internal group; testers in it: {len(rows(testers))}")
           print(f"Build {build_version}: internal groups with access={accessible}, "
                 f"groups checked={len(internal)}, group checks unresolved={unknown}")
           PYTHON

@@ -21,5 +21,6 @@ native bridge into Application Support.
 uploads only from `main`, when run by hand with `upload` on or by a commit whose message contains
 `[testflight]`. The App Store Connect app record must exist first.
 Run it by hand with `inspect_latest` on to read Apple's status for the newest build without uploading.
+Each upload is then given to the internal tester group; `distribute_latest` does that for a build already uploaded.
 
 Check locally: `python3 games/ramp-of-the-dead/tests/smoke.py` (needs Python Playwright).
