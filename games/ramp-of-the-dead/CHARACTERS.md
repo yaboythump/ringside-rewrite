@@ -26,6 +26,8 @@ maximum, to keep the draw budget predictable.
 - The career is ten matches. Nine wins earn the tenth, the championship against
   The Iron King, who appears nowhere else. Defeats don't advance the record.
   Winning the championship unlocks title defense.
+- Rivals charge up the ramp at the faction. The boss paces before the bell, then
+  stalks, jabs and charges.
 - The boss marks a red circle before each slam; steer out of it. A decided match
   is saved at once, then the knockout and three-count play before the menu.
 - Duo uses one renderer and two scissored viewports: the upper camera faces the
