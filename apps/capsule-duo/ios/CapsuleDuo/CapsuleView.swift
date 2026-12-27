@@ -33,14 +33,14 @@ struct CapsuleView: View {
                     Text("You sealed this to open when \(capsule.openWhenText ?? "the moment came").")
                 }
                 .confirmationDialog("Delete this capsule?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-                    Button("Delete forever", role: .destructive) {
+                    Button("Delete capsule", role: .destructive) {
                         player.stop()
                         store.delete(capsule)
                         dismiss()
                     }
                     Button("Cancel", role: .cancel) {}
                 } message: {
-                    Text(capsule.isOpened ? "The recording, note and photos will be gone." : "It will be deleted without ever being opened.")
+                    Text("This removes the local message and photos. Backup deletion is applied when iCloud is available. Copies you shared may remain with recipients.")
                 }
             } else {
                 Text("This capsule is gone.")
@@ -131,7 +131,7 @@ struct CapsuleView: View {
             }
             if let date = capsule.unlockDate {
                 if openable {
-                    Text("It has landed. The day has come.")
+                    Text("Your memory is ready. The day has come.")
                         .font(.system(size: 17, weight: .semibold, design: .rounded))
                         .foregroundStyle(Palette.gold)
                         .shadow(color: Palette.gold.opacity(0.7), radius: 10)
@@ -168,7 +168,7 @@ struct CapsuleView: View {
                         .foregroundStyle(Palette.muted)
                 }
             } else {
-                Label("In orbit. No listening early.", systemImage: "lock.fill")
+                Label("Sealed until its opening date.", systemImage: "lock.fill")
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(Palette.muted)
             }
@@ -180,7 +180,10 @@ struct CapsuleView: View {
         VStack(alignment: .leading, spacing: 16) {
             SectionTitle(text: "Inside")
             VStack(alignment: .leading, spacing: 12) {
-                if capsule.hasVideo {
+                if capsule.isWritten == true {
+                Label("A letter from your past", systemImage: "envelope.open")
+                    .foregroundStyle(Palette.gold)
+            } else if capsule.hasVideo {
                     Label(capsule.duration > 0 ? "A \(CapsuleFormat.duration(capsule.duration)) video message" : "A video message",
                           systemImage: "video")
                 } else {
@@ -201,7 +204,7 @@ struct CapsuleView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .card()
 
-            SectionTitle(text: "Launched")
+            SectionTitle(text: "Sealed")
             VStack(alignment: .leading, spacing: 6) {
                 Text(capsule.createdAt.formatted(date: .long, time: .shortened))
                     .font(.system(size: 16, design: .rounded))
@@ -214,7 +217,7 @@ struct CapsuleView: View {
             .card()
 
             if capsule.unlockDate != nil && !capsule.canOpen(at: now) {
-                Text("You'll get a notification the moment it unseals, if notifications are on.")
+                Text("An optional reminder can let you know it is ready. Delivery depends on your iPhone settings.")
                     .font(.system(size: 13))
                     .foregroundStyle(Palette.muted)
             }
@@ -230,7 +233,7 @@ struct CapsuleView: View {
                     .font(.system(size: 26, weight: .semibold, design: .rounded))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Palette.ink)
-                Text("\(capsule.sender ?? "You") recorded this \(CapsuleFormat.ago(capsule.createdAt, from: now)), on \(capsule.createdAt.formatted(date: .long, time: .omitted)).")
+                Text("\(capsule.sender ?? "You") sealed this \(CapsuleFormat.ago(capsule.createdAt, from: now)), on \(capsule.createdAt.formatted(date: .long, time: .omitted)).")
                     .font(.system(size: 14))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Palette.muted)
@@ -244,7 +247,10 @@ struct CapsuleView: View {
             }
             .padding(.top, 16)
 
-            if capsule.hasVideo {
+            if capsule.isWritten == true {
+                Label("A letter from your past", systemImage: "envelope.open")
+                    .foregroundStyle(Palette.gold)
+            } else if capsule.hasVideo {
                 if FileManager.default.fileExists(atPath: store.mediaURL(for: capsule).path) {
                     VideoMessage(url: store.mediaURL(for: capsule))
                         .frame(maxHeight: 420)
@@ -297,7 +303,7 @@ struct CapsuleView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .onAppear { if !capsule.hasVideo { player.load(store.audioURL(for: capsule)) } }
+        .onAppear { if !capsule.hasVideo && capsule.isWritten != true { player.load(store.audioURL(for: capsule)) } }
     }
 
     private func notePane(_ capsule: Capsule) -> some View {
@@ -308,9 +314,9 @@ struct CapsuleView: View {
             transcriptSection(capsule)
 
             if !note.isEmpty {
-                SectionTitle(text: "Your note")
+                SectionTitle(text: capsule.isWritten == true ? "Your letter" : "Your note")
                 Text(note)
-                    .font(.system(size: 18, design: .rounded))
+                    .font(.system(.body, design: capsule.isWritten == true ? .serif : .rounded))
                     .lineSpacing(5)
                     .foregroundStyle(Palette.ink)
                     .textSelection(.enabled)

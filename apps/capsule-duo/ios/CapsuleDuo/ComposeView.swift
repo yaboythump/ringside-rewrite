@@ -40,9 +40,12 @@ struct ComposeView: View {
 
     @EnvironmentObject private var store: CapsuleStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var recorder = VoiceRecorder()
     @StateObject private var player = VoicePlayer()
 
+    @State private var draftLoaded = false
+    @State private var draftFinished = false
     @State private var title = ""
     @State private var note = ""
     @State private var lockKind: LockKind = .date
@@ -70,7 +73,7 @@ struct ComposeView: View {
     }
 
     private var hasMessage: Bool {
-        mediaMode == .video ? videoURL != nil : recorder.hasRecording
+        (mediaMode == .video ? videoURL != nil : recorder.hasRecording) || !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !photos.isEmpty
     }
     @State private var fold = FoldGesture()
     @State private var onDuo = false
@@ -80,7 +83,7 @@ struct ComposeView: View {
     }
 
     private var canSeal: Bool {
-        guard hasMessage, !sealing else { return false }
+        guard hasMessage, !sealing, !draftFinished else { return false }
         if forSomeone && recipientName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return false }
         if lockKind == .openWhen {
             return !openWhen.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -91,7 +94,7 @@ struct ComposeView: View {
     private var lockDescription: String {
         switch lockKind {
         case .date:
-            return "You won't be able to listen until \(unlockDate.formatted(date: .long, time: .shortened))."
+            return "Dear Tomorrow will keep this capsule sealed until \(unlockDate.formatted(date: .long, time: .shortened))."
         case .openWhen:
             return "You can open it when \(openWhen.trimmingCharacters(in: .whitespacesAndNewlines)). Try to wait for the real moment."
         }
@@ -114,7 +117,7 @@ struct ComposeView: View {
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Launch") { confirmingSeal = true }
+                    Button("Seal") { confirmingSeal = true }
                         .fontWeight(.semibold)
                         .disabled(!canSeal)
                 }
@@ -158,9 +161,24 @@ struct ComposeView: View {
         .onChange(of: recorder.state) { _, state in
             if state == .recorded, let url = recorder.fileURL { player.load(url) }
         }
-        .onDisappear { player.stop() }
+        .onDisappear { player.stop(); persistDraft() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { if recorder.state == .recording { recorder.stop() }; persistDraft() }
+        }
+        .task(id: draftState) {
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            if !Task.isCancelled { persistDraft() }
+        }
         .onAppear {
-            if initialFocus == "Write" { noteFocused = true }
+            restoreDraft()
+            if initialFocus == "Write" {
+                let demo = ProcessInfo.processInfo.arguments.contains("-CapsuleDemo")
+                if demo && title.isEmpty && note.isEmpty {
+                    title = "For the person I’ll become"
+                    note = "Dear future me,\n\nI hope you remember this ordinary day: the light at the window, the people who made you laugh, and the courage it took to begin.\n\nWhatever has changed, keep a little room for who you are today.\n\nWith love,\nYour past self"
+                }
+                noteFocused = !demo
+            }
             if prompt == nil { prompt = initialPrompt }
             if title.isEmpty, let replyTo, let original = store.capsule(id: replyTo) {
                 title = "Reply: \(original.displayTitle)"
@@ -302,10 +320,12 @@ struct ComposeView: View {
     private var detailsPane: some View {
         VStack(alignment: .leading, spacing: 18) {
             SectionTitle(text: "Label")
-            TextField("Give it a name (optional)", text: $title)
+            TextField("Give it a name (optional)", text: $title, prompt: Text("Give it a name (optional)").foregroundStyle(Palette.muted))
                 .font(.system(size: 17, design: .rounded))
                 .textInputAutocapitalization(.sentences)
                 .card()
+
+            if initialFocus == "Write" { letterSection }
 
             SectionTitle(text: "Who is it for?")
             VStack(alignment: .leading, spacing: 12) {
@@ -315,17 +335,17 @@ struct ComposeView: View {
                 }
                 .pickerStyle(.segmented)
                 if forSomeone {
-                    TextField("Their name", text: $recipientName)
+                    TextField("Their name", text: $recipientName, prompt: Text("Their name").foregroundStyle(Palette.muted))
                         .font(.system(size: 16, design: .rounded))
                         .textInputAutocapitalization(.words)
                         .padding(12)
                         .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.07)))
-                    TextField("Your name, as they'll see it", text: $displayName)
+                    TextField("Your name, as they'll see it", text: $displayName, prompt: Text("Your name, as they'll see it").foregroundStyle(Palette.muted))
                         .font(.system(size: 16, design: .rounded))
                         .textInputAutocapitalization(.words)
                         .padding(12)
                         .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.07)))
-                    Text("After you seal it, you'll send it by Messages, AirDrop or email. They'll need Dear Tomorrow, and it stays sealed for them until the day comes.")
+                    Text("After sealing, share a capsule file through Messages, AirDrop or another supported app. The recipient needs Dear Tomorrow. Shared files are readable outside the app; share only with trusted people.")
                         .font(.system(size: 13))
                         .foregroundStyle(Palette.muted)
                 }
@@ -352,7 +372,7 @@ struct ComposeView: View {
                     DatePicker("Opens", selection: $unlockDate, in: minimumDate..., displayedComponents: [.date, .hourAndMinute])
                         .foregroundStyle(Palette.ink)
                 } else {
-                    TextField("Open when…", text: $openWhen)
+                    TextField("Open when…", text: $openWhen, prompt: Text("Open when…").foregroundStyle(Palette.muted))
                         .font(.system(size: 16, design: .rounded))
                         .padding(12)
                         .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.07)))
@@ -361,12 +381,7 @@ struct ComposeView: View {
             }
             .card()
 
-            SectionTitle(text: "A note to go with it")
-            TextField("Write anything you want your future self to read", text: $note, axis: .vertical)
-                .focused($noteFocused)
-                .lineLimit(4...12)
-                .font(.system(size: 16, design: .rounded))
-                .card()
+            if initialFocus != "Write" { letterSection }
 
             SectionTitle(text: "Photos")
             VStack(alignment: .leading, spacing: 12) {
@@ -385,8 +400,8 @@ struct ComposeView: View {
                         }
                     }
                 }
-                PhotosPicker(selection: $photoItems, maxSelectionCount: 4, matching: .images) {
-                    Label(photos.isEmpty ? "Add up to 4 photos" : "Change photos", systemImage: "photo.on.rectangle.angled")
+                PhotosPicker(selection: $photoItems, maxSelectionCount: 8, matching: .images) {
+                    Label(photos.isEmpty ? "Add up to 8 photos" : "Change photos", systemImage: "photo.on.rectangle.angled")
                         .font(.system(size: 15, weight: .medium))
                 }
             }
@@ -401,14 +416,14 @@ struct ComposeView: View {
             }
 
             Button { confirmingSeal = true } label: {
-                Label("Seal & launch", systemImage: "paperplane.fill")
+                Label("Seal this memory", systemImage: "envelope.fill")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(GlowButtonStyle())
             .disabled(!canSeal)
 
             if !hasMessage {
-                Text("Record your message first, then seal it.")
+                Text("Write a letter, record a message, or add a photograph before sealing.")
                     .font(.system(size: 13))
                     .foregroundStyle(Palette.muted)
                     .frame(maxWidth: .infinity)
@@ -417,6 +432,28 @@ struct ComposeView: View {
     }
 
     // MARK: Actions
+
+    private var letterSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                SectionTitle(text: initialFocus == "Write" ? "Your letter" : "A note to go with it")
+                if initialFocus == "Write" {
+                    Button { prompt = Prompts.random(excluding: prompt) } label: {
+                        Image(systemName: "sparkles").frame(minWidth: 44, minHeight: 44)
+                    }.accessibilityLabel("Give me a writing prompt")
+                }
+            }
+            if initialFocus == "Write", let prompt {
+                Text(prompt).font(.body.italic()).foregroundStyle(Palette.gold)
+            }
+            TextField("Write anything you want your future self to read", text: $note,
+                      prompt: Text("Write anything you want your future self to read").foregroundStyle(Palette.muted), axis: .vertical)
+                .focused($noteFocused)
+                .lineLimit(initialFocus == "Write" ? 8...18 : 4...12)
+                .font(.system(.body, design: initialFocus == "Write" ? .serif : .rounded))
+                .foregroundStyle(Palette.ink).card()
+        }
+    }
 
     private func loadPhotos(_ items: [PhotosPickerItem]) {
         Task {
@@ -441,20 +478,28 @@ struct ComposeView: View {
         let taken: URL?
         if isVideo {
             taken = videoURL
-            videoURL = nil
         } else {
-            taken = recorder.takeFile()
+            taken = recorder.fileURL
         }
-        guard let file = taken else {
-            errorMessage = CapsuleError.noRecording.localizedDescription
-            return
-        }
+        let file = taken
         do {
             let capsule = try store.seal(title: title, note: note, lock: lock, recording: file, duration: duration,
                                          photos: photos, prompt: prompt, replyTo: replyTo,
-                                         isVideo: isVideo, recipient: recipient)
+                                         isVideo: isVideo && file != nil, recipient: recipient)
+            draftFinished = true
+            try? FileManager.default.removeItem(at: CapsuleDraft.folder(replyTo: replyTo))
+            recorder.discard()
+            if let videoURL { try? FileManager.default.removeItem(at: videoURL) }
+            videoURL = nil
             if recipient != nil {
-                let url = try store.exportFile(for: capsule, from: displayName)
+                let url: URL
+                do { url = try store.exportFile(for: capsule, from: displayName) }
+                catch {
+                    errorMessage = "Your memory is saved in the Vault, but sharing failed. You can send it again from capsule details."
+                    forSomeone = false
+                    dismiss()
+                    return
+                }
                 Task {
                     try? await Task.sleep(nanoseconds: 2_000_000_000)
                     shareItem = ShareFile(url: url)
@@ -473,7 +518,45 @@ struct ComposeView: View {
         }
     }
 
+    private var draftState: CapsuleDraft {
+        CapsuleDraft(title: title, note: note, lockKind: lockKind.rawValue, unlockDate: unlockDate,
+                     openWhen: openWhen, photos: photos, prompt: prompt, mediaMode: mediaMode.rawValue,
+                     forSomeone: forSomeone, recipient: recipientName,
+                     sourceID: (mediaMode == .video ? videoURL : recorder.fileURL)?.lastPathComponent,
+                     mediaName: mediaMode == .video ? (videoURL == nil ? nil : "video.mov") : (recorder.hasRecording ? "voice.m4a" : nil),
+                     duration: mediaMode == .video ? videoDuration : (recorder.hasRecording ? recorder.elapsed : 0))
+    }
+
+    private func persistDraft() {
+        guard draftLoaded, !draftFinished, recorder.state != .recording else { return }
+        do { try draftState.save(replyTo: replyTo, media: mediaMode == .video ? videoURL : recorder.fileURL) }
+        catch { errorMessage = "Couldn’t save your draft. Keep this screen open and free some storage before trying again." }
+    }
+
+    private func restoreDraft() {
+        guard !draftLoaded else { return }
+        defer { draftLoaded = true }
+        guard let draft = CapsuleDraft.load(replyTo: replyTo) else { return }
+        title = draft.title; note = draft.note
+        lockKind = LockKind(rawValue: draft.lockKind) ?? .date
+        unlockDate = draft.unlockDate; openWhen = draft.openWhen
+        photos = draft.photos; prompt = draft.prompt
+        mediaMode = MediaMode(rawValue: draft.mediaMode) ?? .voice
+        forSomeone = draft.forSomeone; recipientName = draft.recipient
+        if let name = draft.mediaName {
+            let source = CapsuleDraft.folder(replyTo: replyTo).appendingPathComponent(name)
+            if mediaMode == .voice { recorder.restore(from: source) }
+            else {
+                let url = FileManager.default.temporaryDirectory.appendingPathComponent("draft-\(UUID().uuidString).mov")
+                do { try FileManager.default.copyItem(at: source, to: url); videoURL = url; videoDuration = draft.duration }
+                catch { errorMessage = "Your draft text was restored, but the video could not be loaded." }
+            }
+        }
+    }
+
     private func close() {
+        draftFinished = true
+        try? FileManager.default.removeItem(at: CapsuleDraft.folder(replyTo: replyTo))
         player.stop()
         recorder.discard()
         if let videoURL { try? FileManager.default.removeItem(at: videoURL) }
@@ -507,7 +590,7 @@ struct SealingOverlay: View {
                 }
                 .frame(height: 220)
                 VStack(spacing: 8) {
-                    Text(launch ? "Launched into the future" : "Sealed")
+                    Text(launch ? "Waiting for tomorrow" : "Sealed")
                         .font(.system(size: 28, weight: .heavy, design: .rounded))
                         .foregroundStyle(Palette.glow)
                         .shadow(color: Palette.wax.opacity(0.8), radius: 14)
@@ -528,7 +611,7 @@ struct SealingOverlay: View {
                 UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
             }
         }
-        .accessibilityLabel("Capsule sealed and launched")
+        .accessibilityLabel("Your capsule is sealed")
     }
 }
 
@@ -614,5 +697,46 @@ struct WrapLayout: Layout {
             x += size.width + spacing
             rowHeight = max(rowHeight, size.height)
         }
+    }
+}
+
+
+private struct CapsuleDraft: Codable, Equatable {
+    var title: String
+    var note: String
+    var lockKind: String
+    var unlockDate: Date
+    var openWhen: String
+    var photos: [Data]
+    var prompt: String?
+    var mediaMode: String
+    var forSomeone: Bool
+    var recipient: String
+    var sourceID: String?
+    var mediaName: String?
+    var duration: TimeInterval
+
+    static func folder(replyTo: UUID?) -> URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Drafts", isDirectory: true)
+            .appendingPathComponent(replyTo?.uuidString ?? "new", isDirectory: true)
+    }
+    static func load(replyTo: UUID?) -> CapsuleDraft? {
+        guard let data = try? Data(contentsOf: folder(replyTo: replyTo).appendingPathComponent("draft.json")) else { return nil }
+        return try? JSONDecoder().decode(Self.self, from: data)
+    }
+    func save(replyTo: UUID?, media: URL?) throws {
+        let target = Self.folder(replyTo: replyTo)
+        let fm = FileManager.default
+        try fm.createDirectory(at: target, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
+        if let media, let mediaName {
+            let destination = target.appendingPathComponent(mediaName)
+            let size = try fm.attributesOfItem(atPath: media.path)[.size] as? Int
+            let oldSize = (try? fm.attributesOfItem(atPath: destination.path))?[.size] as? Int
+            if size != oldSize || Self.load(replyTo: replyTo)?.sourceID != sourceID {
+                try Data(contentsOf: media, options: .mappedIfSafe).write(to: destination, options: [.atomic, .completeFileProtection])
+            }
+        }
+        try JSONEncoder().encode(self).write(to: target.appendingPathComponent("draft.json"), options: [.atomic, .completeFileProtection])
     }
 }

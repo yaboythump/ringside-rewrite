@@ -38,6 +38,7 @@ final class VoiceRecorder: ObservableObject {
             let recorder = try AVAudioRecorder(url: url, settings: settings)
             recorder.isMeteringEnabled = true
             guard recorder.record(forDuration: Self.maxLength) else { state = .failed; return }
+            try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: url.path)
             self.recorder = recorder
             fileURL = url
             elapsed = 0
@@ -86,11 +87,24 @@ final class VoiceRecorder: ObservableObject {
         meterTask = nil
         recorder?.stop()
         recorder = nil
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         if let fileURL { try? FileManager.default.removeItem(at: fileURL) }
         fileURL = nil
         elapsed = 0
         levels = Array(repeating: 0, count: levels.count)
         if state != .denied { state = .idle }
+    }
+
+    func restore(from source: URL) {
+        discard()
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("draft-\(UUID().uuidString).m4a")
+        do {
+            try FileManager.default.copyItem(at: source, to: url)
+            let preview = try AVAudioPlayer(contentsOf: url)
+            fileURL = url
+            elapsed = preview.duration
+            state = .recorded
+        } catch { state = .failed }
     }
 
     /// Hands the draft file over (for sealing) without deleting it.

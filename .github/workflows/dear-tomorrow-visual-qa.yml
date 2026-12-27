@@ -1,0 +1,48 @@
+name: Dear Tomorrow smaller iPhone visual QA
+on:
+  push:
+    branches: ["feature/capsule-duo*"]
+    paths: [".github/workflows/dear-tomorrow-visual-qa.yml", "apps/capsule-duo/ios/**", "apps/capsule-duo/ci/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dear-tomorrow-small-qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  capture:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Capture a smaller configured iPhone without touching existing simulators
+        run: |
+          set -euo pipefail
+          source apps/capsule-duo/ci/capture-simulator.sh
+          mkdir -p "$RUNNER_TEMP/shots"
+          capsule_tool 60 xcrun simctl list devices available -j > "$RUNNER_TEMP/shots/available-devices.json"
+          python3 apps/capsule-duo/ci/select-simulator.py small "$RUNNER_TEMP/shots/available-devices.json" "$RUNNER_TEMP/shots/device-small.json" > "$RUNNER_TEMP/small-device-selection.txt"
+          read -r device_type runtime < "$RUNNER_TEMP/small-device-selection.txt"
+          dev="$(capsule_tool 600 xcrun simctl create "Dear Tomorrow Small QA $GITHUB_RUN_ID" "$device_type" "$runtime")"
+          trap 'capsule_cleanup "$dev"' EXIT
+          sips -z 1024 1024 apps/capsule-duo/ios/CapsuleDuo/Assets.xcassets/AppIcon.appiconset/AppIcon.png >/dev/null
+          xcodebuild -project apps/capsule-duo/ios/CapsuleDuo.xcodeproj -scheme CapsuleDuo -configuration Debug -sdk iphonesimulator -destination "id=$dev" -derivedDataPath "$RUNNER_TEMP/small-build" CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/shots/build.log" 2>&1
+          app="$RUNNER_TEMP/small-build/Build/Products/Debug-iphonesimulator/CapsuleDuo.app"
+          capsule_tool 420 xcrun simctl boot "$dev" || true
+          capsule_tool 420 xcrun simctl bootstatus "$dev" -b
+          capsule_tool 180 xcrun simctl install "$dev" "$app"
+          capsule_capture "$dev" small-home
+          capsule_capture "$dev" small-write -CapsuleWrite
+          capsule_capture "$dev" small-opened -CapsuleOpenedDemo
+          capsule_tool 30 xcrun simctl ui "$dev" content_size accessibility-extra-extra-extra-large
+          capsule_capture "$dev" small-large-text
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dear-tomorrow-small-screen-evidence
+          path: ${{ runner.temp }}/shots
+          retention-days: 14

@@ -8,7 +8,7 @@ GENERATE_INFOPLIST_FILE = YES
 INFOPLIST_FILE = Widget/Info.plist
 INFOPLIST_KEY_CFBundleDisplayName = Dear Tomorrow
 LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks @executable_path/../../Frameworks
-MARKETING_VERSION = 0.1
+MARKETING_VERSION = 1.0
 PRODUCT_BUNDLE_IDENTIFIER = com.ctnetworkstudios.capsuleduo.widget
 PRODUCT_NAME = DearTomorrowWidget
 // Set by the upload workflow; empty for local builds.

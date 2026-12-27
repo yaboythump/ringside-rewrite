@@ -34,7 +34,37 @@ version = "#{ENV.fetch('GITHUB_RUN_NUMBER')}.#{ENV.fetch('GITHUB_RUN_ATTEMPT')}"
     puts "Confirmed App Store Connect build #{version}: #{status}"
     File.open(ENV.fetch('GITHUB_STEP_SUMMARY'), 'a') { |f| f.puts("Dear Tomorrow build **#{version}** confirmed in App Store Connect: **#{status}**.") }
     abort('Apple marked the uploaded build invalid.') if %w[INVALID FAILED].include?(status)
-    exit(0)
+    if status == 'VALID'
+      marketing = get.call("builds/#{build.fetch('id')}/preReleaseVersion", {})
+      abort('Unexpected marketing version; expected 1.0') unless marketing.dig('attributes', 'version') == '1.0'
+      result[:marketing_version] = '1.0'
+      group = get.call("apps/#{app.fetch('id')}/betaGroups", {}).find { |g| g.dig('attributes', 'isInternalGroup') && g.dig('attributes', 'name') == 'Me' }
+      abort('Existing internal Me group was not found.') unless group
+      current = get.call("betaGroups/#{group.fetch('id')}/builds", {'limit'=>'200'})
+      unless current.any? { |b| b['id'] == build['id'] }
+        uri = URI("https://api.appstoreconnect.apple.com/v1/betaGroups/#{group.fetch('id')}/relationships/builds")
+        request = Net::HTTP::Post.new(uri)
+        request['Authorization'] = "Bearer #{token}"
+        request['Content-Type'] = 'application/json'
+        request.body = JSON.generate(data: [{type:'builds',id:build['id']}])
+        response = Net::HTTP.start(uri.hostname, uri.port, use_ssl: true) { |http| http.request(request) }
+        abort("Apple refused internal testing assignment: HTTP #{response.code}") unless response.is_a?(Net::HTTPSuccess)
+      end
+      confirmed = get.call("betaGroups/#{group.fetch('id')}/builds", {'limit'=>'200'})
+      abort('Internal group build membership remains unconfirmed.') unless confirmed.any? { |b| b['id'] == build['id'] }
+      detail = get.call("builds/#{build.fetch('id')}/buildBetaDetail", {})
+      6.times do
+        break if detail.dig('attributes', 'internalBuildState') == 'IN_BETA_TESTING'
+        sleep(5)
+        detail = get.call("builds/#{build.fetch('id')}/buildBetaDetail", {})
+      end
+      abort('Apple has not yet made this build available for internal testing.') unless detail.dig('attributes', 'internalBuildState') == 'IN_BETA_TESTING'
+      result[:internal_group] = group.dig('attributes','name')
+      result[:internal_build_state] = detail.dig('attributes','internalBuildState')
+      File.write(File.join(ENV.fetch('RUNNER_TEMP'), 'capsule-duo-testflight-status.json'), JSON.pretty_generate(result))
+      puts "Version 1.0 build #{version}: VALID; confirmed in internal Me testing group (#{result[:internal_build_state]})."
+      exit(0)
+    end
   end
   sleep(20) if attempt < 35
 end
