@@ -28,6 +28,26 @@ BOSS = """() => {const G=ringsideRamp;let slams=0,last=0;for(let i=0;i<9000&&['r
 IDLE = """() => {const G=ringsideRamp;for(let i=0;i<9000&&['ring','finish'].includes(G.state.phase);i++){G.steer(G.state.warning>0?G.state.warningX:0);G.step(1/60)}return G.state}"""
 
 
+# Enemies must visibly move: rivals close in faster than the ramp scrolls, bosses pace, stalk and charge.
+MOVES = """() => {const G=ringsideRamp,steps=n=>{for(let i=0;i<n;i++)G.step(1/60)},paced=[],stalk=[];
+ const a=G.state;for(let i=0;i<60;i++){G.step(1/60);paced.push(G.state.bossX)}const b=G.state;
+ for(let i=0;i<1800&&['ramp','entrance'].includes(G.state.phase);i++){const g=G.state.gates.find(g=>!g.done);if(g)G.steer(g.index%2===0?-2:2);G.step(1/60)}
+ let charge=-9;for(let i=0;i<300&&G.state.phase==='ring';i++){G.steer(G.state.warning>0?3.4:0);G.step(1/60);stalk.push(G.state.bossX);charge=Math.max(charge,G.state.bossZ)}
+ const span=v=>Math.max(...v)-Math.min(...v);return {rival:b.rivals[2].z-a.rivals[2].z,pace:span(paced),stalk:span(stalk),charge}}"""
+
+
+def movement(browser, url):
+    context = browser.new_context(viewport={'width': 626, 'height': 890})
+    page = context.new_page()
+    page.goto(url)
+    page.wait_for_function('window.ringsideRamp')
+    page.locator('#go').click()
+    moved = page.evaluate(MOVES)
+    assert moved['rival'] > 3 and moved['pace'] > 1 and moved['stalk'] > 1.5 and moved['charge'] > .3, moved
+    print('movement: PASS', {k: round(v, 1) for k, v in moved.items()})
+    context.close()
+
+
 def drag(page, x, y, dx):
     page.mouse.move(x, y)
     page.mouse.down()
@@ -199,6 +219,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
                           ({'width':626,'height':890},True),({'width':890,'height':626},True)):
         controls(browser, built.as_uri(), viewport, duo)
     print('controls: PASS (five screen shapes)')
+    movement(browser, built.as_uri())
     defeat(browser, built.as_uri())
     career(browser, built.as_uri())
     browser.close()
