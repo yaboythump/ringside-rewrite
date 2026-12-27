@@ -1,7 +1,0 @@
-{
-  "name": "ringside-ramp-slice",
-  "private": true,
-  "type": "module",
-  "scripts": { "build": "esbuild main.js --bundle --minify --format=iife --target=safari16 --outfile=bundle.js && python3 build.py slice.html" },
-  "devDependencies": { "esbuild": "^0.25.0", "three": "0.188.0" }
-}

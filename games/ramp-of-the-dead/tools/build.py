@@ -85,11 +85,11 @@ def build(name,spec):
         grid(X,Uv,Q,3)
     if spec.get('crest'):
         hd=V[:n][CH['head'][:n]>.9];hd=hd[np.abs(hd[:,0])<.03];c0=V[grp('joint-head')].mean(0)[1:]+[.012,.075];m=40;B=np.linspace(-.95,2.35,m);R=np.array([((hd[:,1:]-c0)@[-np.cos(b+np.pi*0)*1 if 0 else np.sin(b-np.pi/2+np.pi/2-np.pi/2+0)*1,np.cos(b-np.pi/2+np.pi/2-np.pi/2+0)*0]).max() for b in B]) if 0 else np.array([((hd[:,1:]-c0)@[np.sin(b),np.cos(b)]).max() for b in B])
-        R=ndi.gaussian_filter1d(R,1.5);saw=1-((B-B[0])/(B[-1]-B[0])*7)%1;hh=(.012+.040*np.sin(np.pi*np.linspace(.08,.95,m))**.7*(.62+.38*saw))
+        R=ndi.gaussian_filter1d(R,1.5);saw=1-((B-B[0])/(B[-1]-B[0])*7)%1;hh=(.012+.040*np.sin(np.pi*np.linspace(.08,.95,m))**.7*(.62+.38*saw))*spec.get('cresth',1)
         for sgn in(1,-1):
             X=np.zeros((m,4,3));Uv=np.zeros((m,4,2));Q=np.zeros((m,4,3))
             for c,(k,w) in enumerate(((-.3,.013),(.3,.010),(.75,.006),(1,0))):
-                r=R+hh*k;X[:,c]=np.stack([np.full(m,sgn*w),c0[0]+r*np.sin(B),c0[1]+r*np.cos(B)],1);Uv[:,c]=np.stack([.775+np.linspace(0,1,m)*.215,np.full(m,.8335+(k+.3)/1.3*.036+(.038 if sgn>0 else 0))],1);Q[:,c]=np.stack([B*.1,np.full(m,-9.),np.full(m,k)],1)
+                r=R+hh*k;X[:,c]=np.stack([np.full(m,sgn*w*spec.get('crestw',1)),c0[0]+r*np.sin(B),c0[1]+r*np.cos(B)],1);Uv[:,c]=np.stack([.775+np.linspace(0,1,m)*.215,np.full(m,.8335+(k+.3)/1.3*.036+(.038 if sgn>0 else 0))],1);Q[:,c]=np.stack([B*.1,np.full(m,-9.),np.full(m,k)],1)
             grid(X,Uv,Q,4,flip=sgn<0)
     pos,nrm,tuv,src,kind,tri,p0=[np.concatenate(x) for x in(pos,nrm,tuv,src,kind,tri,p0)]
     # --- paint in texture space
