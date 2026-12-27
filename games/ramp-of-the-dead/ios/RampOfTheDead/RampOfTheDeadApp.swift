@@ -125,6 +125,8 @@ final class GameController: NSObject, WKScriptMessageHandler, WKNavigationDelega
                 try FileManager.default.createDirectory(at: saveURL.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try JSONEncoder().encode(updated).write(to: saveURL, options: .atomic)
                 saves = updated
+                // A page reload (for example after iOS reclaims the GPU) must start from this save.
+                if let webView = message.webView { refreshBootstrap(webView) }
             } catch {
                 message.webView?.evaluateJavaScript("document.dispatchEvent(new Event('ramp-save-error'))")
             }
@@ -154,9 +156,13 @@ final class GameController: NSObject, WKScriptMessageHandler, WKNavigationDelega
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         // Refresh the injection from the last successful save after iOS reclaims WebKit.
+        refreshBootstrap(webView)
+        if let gameURL { webView.loadFileURL(gameURL, allowingReadAccessTo: gameURL) }
+    }
+
+    private func refreshBootstrap(_ webView: WKWebView) {
         let controller = webView.configuration.userContentController
         controller.removeAllUserScripts()
         controller.addUserScript(WKUserScript(source: bootstrap(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        if let gameURL { webView.loadFileURL(gameURL, allowingReadAccessTo: gameURL) }
     }
 }

@@ -1,0 +1,7 @@
+{
+  "name": "ringside-ramp",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "esbuild src/main.js --bundle --minify --format=iife --target=safari16 --outfile=bundle.js" },
+  "devDependencies": { "esbuild": "0.25.12", "three": "0.188.0" }
+}
