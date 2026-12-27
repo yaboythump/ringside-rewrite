@@ -23,11 +23,15 @@ maximum, to keep the draw budget predictable.
   gates, auto-clash with rival factions, and build their finisher charge.
 - The boss waits in the ring with full health while the faction is on the ramp.
   Reaching the ring triggers an entrance, then the bell and the interactive fight.
-- Ten regular victories unlock the eleventh, championship match. Defeats don't
-  advance the record. Winning the championship unlocks title defense.
-- Duo uses one renderer and two scissored viewports: upper ramp moves toward the
-  bottom; lower ring remains visible. A compact mode shows one view at a time.
-- Auto layout responds to viewport dimensions; manually select Duo or Single.
+- The career is ten matches. Nine wins earn the tenth, the championship against
+  The Iron King, who appears nowhere else. Defeats don't advance the record.
+  Winning the championship unlocks title defense.
+- The boss marks a red circle before each slam; steer out of it. A decided match
+  is saved at once, then the knockout and three-count play before the menu.
+- Duo uses one renderer and two scissored viewports: the upper camera faces the
+  stage, so the faction runs down towards the ring, which stays visible below. A compact mode shows one view at a time.
+- Auto uses the Duo layout when the shorter side is at least 560pt (the inner
+  display is about 626x890, the outer 466x678); or select Duo or Single.
   The physical hinge position/pose and device performance must still be checked
   on a real iPhone Duo. The native wrapper supports landscape and portrait.
 - A new local/native save key, ringside-ramp-v1, preserves the original game's
