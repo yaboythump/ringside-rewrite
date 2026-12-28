@@ -107,7 +107,7 @@ def paint_skin(p,tone,blush,lip,sweat=.42,hairy=0,seed=0):
         l=(z-(1.44-.042*k))+.75*(ax-.15);H+=.0045*np.exp(-(l/.013)**2)*ss(.115,.14,ax)*ss(.215,.18,ax)*torso*ss(.05,.4,1-np.abs(y+.03)*6)
     H-=.006*np.exp(-(((z-1.09)-1.15*(ax-.035))/.012)**2)*ss(.03,.06,ax)*ss(.16,.13,ax)*front*torso  # V-line
     back=ss(.2,.7,p.N[...,1])*torso
-    H-=.0045*np.exp(-(ax/.017)**2)*back*ss(1.05,1.15,z)*ss(1.75,1.65,z);H+=.005*np.exp(-((ax-.035)/.018)**2)*back*ss(1.05,1.12,z)*ss(1.4,1.3,z)
+    H-=.0045*np.exp(-(ax/.017)**2)*back*ss(1.27,1.38,z)*ss(1.75,1.65,z);H+=.005*np.exp(-((ax-.035)/.018)**2)*back*ss(1.27,1.33,z)*ss(1.42,1.36,z)
     H-=.0035*np.exp(-(((z-1.50)+.55*(ax-.10))/.010)**2)*back*ss(.05,.09,ax)
     q=p.leg*ss(KNEE+.05,KNEE+.12,z)*front;H-=.004*np.exp(-((ax-.155-.12*(z-.75))/.009)**2)*q
     # veins on arms

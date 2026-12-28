@@ -26,18 +26,20 @@ def pads(p,m,main,trim,edge):
 def tape(p,m,c='#d8d4c8'):
     f=p.fa;p.lay(m,c,.82,0,.0012);q=((f*17+.7*np.arctan2(p.y,p.ax)*.3)%1);p.h+=m*.0011*ss(0,.12,q);p.col*=(1-.22*m*np.exp(-(q/.05)**2))[...,None];p.col*=(1-.12*m*fbm(p.P,.02,3,4))[...,None]
 def kedge(z): return np.maximum(np.exp(-((z-(KNEE+.080))/.007)**4),np.exp(-((z-(KNEE-.070))/.007)**4))
-def trunkline(p,rise=1.175,cut=.98,flare=.75): # signed: >0 inside trunks
-    return np.minimum(rise+.02*ss(0,.12,p.y)-p.z,p.z-(cut+flare*np.maximum(0,p.ax-.02)*.45))
+def waist(p,f=1.210,b=1.285): return f+(b-f)*ss(-.09,.05,p.y) # sits at the hips in front, small of the back behind
+def cloth(p,t): p.h*=1-np.clip(t,0,1) # skin relief does not show through gear
+def trunkline(p,rise=1.205,cut=.98,flare=.75): # signed: >0 inside trunks
+    return np.minimum(waist(p,rise)-p.z,p.z-(cut+flare*np.maximum(0,p.ax-.02)*.45))
 # ---------- Crimson Vex
 def vex_relief(P,CH):
     h=headm(P,CH['head']);ear=np.exp(-(((np.abs(P[:,0])-.09)/.03)**4+((P[:,1]+.0)/.045)**4+((P[:,2]-EYE[2]+.01)/.05)**4))*CH['head'];mouth=np.exp(-((P[:,0]/.036)**4+((P[:,2]-EYE[2]+.080)/.026)**4))*(P[:,1]<-.1);eye=np.exp(-(((np.abs(P[:,0])-EYE[0])/.026)**4+((P[:,2]-EYE[2])/.014)**4))*(P[:,1]<-.08)
     return [(np.clip(ear,0,1),0,22),(h*np.clip(1-mouth-eye,0,1),.0045,0),(kneepad(P,CH['leg']),.016,1),(elbow(P,CH['arm']),.009,1),(wrist(P,CH['arm'],CH['hand']),.003,0)]
 def vex_paint(p):
     paint_skin(p,'#b87b58','#b04a38','#8f4238',.40,0,1);P=p.P;ez=EYE[2]
-    d=1.205-p.z;t=(1-p.arm)*(1-p.head)*p.bodym*ss(0,.002,d);p.lay(t,'#0d0d11',.42,0,.0012);p.h+=t*(weave(p)+folds(p)*ss(.05,.2,np.abs(p.z-.8)+.03));
+    d=waist(p,1.215)-p.z;t=(1-p.arm)*(1-p.head)*p.bodym*ss(0,.002,d);cloth(p,t);p.lay(t,'#0d0d11',.42,0,.0012);p.h+=t*(weave(p)+folds(p)*ss(.05,.2,np.abs(p.z-.8)+.03));
     # slashes down the thigh
     s=(p.z+1.9*(p.ax-.15)+.55*p.y);w=((s*8.5)%1);sl=t*p.leg*ss(.06,.10,p.ax)*ss(.60,.72,p.z)*ss(1.12,1.0,p.z);p.lay(sl*ss(.0,.03,w)*ss(.42,.38,w)*ss(.15,.02,np.abs(p.y+.02)-.05),'#c3142a',.30,0,.0010);p.lay(sl*(np.exp(-((w-.44)/.014)**2)+np.exp(-((w-.985)/.014)**2))*ss(.15,.02,np.abs(p.y+.02)-.05),'#d9dce2',.25,.85,.0010)
-    p.lay(t*ss(1.150,1.153,p.z),'#a81024',.32,0,.0018);p.hem(np.where(t>0,p.z-1.152,9),.0025,'#d9dce2');p.hem(np.where(t>0,p.z-1.202,9),.0025,'#d9dce2')
+    p.lay(t*ss(.055,.052,d),'#a81024',.32,0,.0018);p.hem(np.where(t>0,d-.053,9),.0025,'#d9dce2');p.hem(np.where(t>0,d-.003,9),.0025,'#d9dce2')
     pads(p,kneepad(P,p.leg)*p.bodym,'#141418','#c3142a',kedge(p.z));k=kneepad(P,p.leg)*ss(.2,.5,-p.N[...,1]);p.lay(k*np.exp(-(((p.ax-.17)/.035)**4+((p.z-KNEE-.005)/.045)**4)),'#b3122a',.28,0,.003)
     pads(p,elbow(P,p.arm),'#121216','#c3142a',np.maximum(np.exp(-((p.fa+.24)/.02)**4),np.exp(-((p.fa-.265)/.02)**4)))
     g=wrist(P,p.arm,p.hand,.62,1.45);p.lay(g,'#131317',.40,0,.001);p.h+=g*leather(p);p.lay(p.arm*np.exp(-((p.fa-.65)/.03)**4),'#c3142a',.3,0,.002)
@@ -66,10 +68,10 @@ def poly(q,pts):
     return np.where(ins,d,-d)
 def volt_paint(p):
     paint_skin(p,'#c98e69','#c4604a','#a85a4c',.43,0,2);face(p,'#4a321f',.35,'#4a321f',.75)
-    d=1.185-p.z;t=(1-p.arm)*(1-p.head)*p.bodym*ss(0,.002,d);p.lay(t,'#067f93',.34,0,.0012);p.h+=t*(weave(p)+folds(p)*ss(.05,.2,np.abs(p.z-.8)+.03))
+    d=waist(p,1.205)-p.z;t=(1-p.arm)*(1-p.head)*p.bodym*ss(0,.002,d);cloth(p,t);p.lay(t,'#067f93',.34,0,.0012);p.h+=t*(weave(p)+folds(p)*ss(.05,.2,np.abs(p.z-.8)+.03))
     side=ss(-.01,.01,p.N[...,0]*np.sign(p.x)-.62);wave=.03*np.sin(p.z*22);p.lay(t*p.leg*ss(.0,.004,p.N[...,0]*np.sign(p.x)-.55+wave),'#e9f2f5',.32,0,.0006);p.lay(t*p.leg*np.exp(-((p.N[...,0]*np.sign(p.x)-.55+wave)/.035)**4),'#0a1a22',.3,0,.001)
     q=np.stack([(p.x-np.sign(p.x)*.155)*np.sign(p.x)/.105,(p.z-.84)/.155],-1);b=poly(q,BOLT)*.1;fr=ss(.2,.4,-p.N[...,1])*t*p.leg;p.lay(fr*ss(-.0125,-.0105,b),'#0a1a22',.3,0,.0008);p.lay(fr*ss(0,.002,b),'#ffd634',.25,.15,.0014)
-    p.lay(t*ss(1.128,1.131,p.z),'#0a1a22',.35,0,.0016);p.lay(t*np.exp(-((p.z-1.157)/.008)**4),'#e9f2f5',.3,0,.001)
+    p.lay(t*ss(.057,.054,d),'#0a1a22',.35,0,.0016);p.lay(t*np.exp(-((d-.028)/.008)**4),'#e9f2f5',.3,0,.001)
     pads(p,kneepad(p.P,p.leg)*p.bodym,'#e9f0f2','#0a8ea6',kedge(p.z));tape(p,wrist(p.P,p.arm,p.hand,.66,1.24));p.lay(p.arm*np.exp(-((p.fa-.69)/.03)**4),'#0a8ea6',.6,0,.001)
     boots(p,'#e6ecee','#0a8ea6','#0a1a22',sole='#0b0f14',top=.44)
 def volt_hair(P,N):
@@ -79,7 +81,7 @@ def gold_relief(P,CH): return [(kneepad(P,CH['leg']),.018,1),(elbow(P,CH['arm'])
 GOLD=('#e7a92f',.24,1.)
 def gold_paint(p):
     paint_skin(p,'#6d412a','#7a2f1e','#6a3029',.36,0,3);face(p,'#120c0a',.9,'#120c0a',.95)
-    d=trunkline(p,1.185,.90,0);t=(1-p.arm)*(1-p.head)*p.bodym*ss(0,.002,d);p.lay(t,'#121014',.30,0,.0022);p.h+=t*(weave(p)+folds(p)*.8)
+    d=trunkline(p,1.205,.90,0);t=(1-p.arm)*(1-p.head)*p.bodym*ss(0,.002,d);cloth(p,t);p.lay(t,'#121014',.30,0,.0022);p.h+=t*(weave(p)+folds(p)*.8)
     p.lay(t*np.exp(-((d-.012)/.009)**6),*GOLD,.0012);sw=t*p.leg*ss(.0,.01,p.N[...,0]*np.sign(p.x)-.45);p.lay(sw*ss(.0,.05,np.sin((p.z*1.0+p.y*.7)*62)),*GOLD,.0010)
     q=np.stack([p.x,(p.z-1.075)],-1);r=np.linalg.norm(q,axis=-1);fr=ss(.3,.5,-p.N[...,1])*t;p.lay(fr*np.exp(-((r-.040)/.005)**4),*GOLD,.0015);star=poly(q/.034,np.array([[np.sin(k*np.pi/5)*(1 if k%2==0 else .42),np.cos(k*np.pi/5)*(1 if k%2==0 else .42)] for k in range(10)]));p.lay(fr*ss(0,.05,star),*GOLD,.0018)
     pads(p,kneepad(p.P,p.leg)*p.bodym,'#17141a','#e7a92f',kedge(p.z));k=kneepad(p.P,p.leg)*ss(.2,.5,-p.N[...,1]);p.lay(k*np.exp(-(((p.ax-.17)/.040)**4+((p.z-KNEE-.005)/.050)**4)),*GOLD,.004)
@@ -91,7 +93,7 @@ def king_paint(p):
     paint_skin(p,'#ad7553','#a8432f','#8a463b',.38,1,4);face(p,'#1a1210',1.,'#1a1210',.9)
     # tattoo sleeve on the left arm and chest
     P=p.P;u=p.ua;ang=np.arctan2(p.y+.03,(p.ax-.33)+.9*(p.z-1.57));f=np.sin(ang*3+u*13+2.2*np.sin(u*9))+.8*np.sin(u*21-ang*2);tm=(p.x>0)*np.maximum(p.arm*ss(.25,.35,p.fa*-1+.62+.0),ss(.12,.15,p.ax)*ss(1.44,1.50,p.z)*ss(1.75,1.70,p.z)*(1-p.head));p.lay(tm*np.maximum(ss(.30,.22,np.abs(f)),ss(1.15,1.25,f))*.88,'#14181f',None,0,0,True)
-    d=trunkline(p,1.185,.985,1.0);t=(1-p.arm)*(1-p.head)*p.bodym*ss(0,.002,d);p.lay(t,'#17181d',.30,0,.0025);p.h+=t*(leather(p)+folds(p)*.6);p.lay(t*np.exp(-((d-.010)/.008)**6),*GOLD,.0014)
+    d=trunkline(p,1.205,.985,1.0);t=(1-p.arm)*(1-p.head)*p.bodym*ss(0,.002,d);cloth(p,t);p.lay(t,'#17181d',.30,0,.0025);p.h+=t*(leather(p)+folds(p)*.6);p.lay(t*np.exp(-((d-.010)/.008)**6),*GOLD,.0014)
     p.lay(t*ss(.2,.5,-p.N[...,1])*0,'#000000')
     pads(p,kneepad(P,p.leg)*p.bodym,'#1b1b20','#8d929c',kedge(p.z));k=kneepad(P,p.leg)*ss(.2,.5,-p.N[...,1]);p.lay(k*np.exp(-(((p.ax-.17)/.042)**4+((p.z-KNEE-.005)/.052)**4)),'#8d929c',.30,1,.005);p.lay(k*np.exp(-((np.hypot(p.ax-.17,p.z-KNEE-.005)-.022)/.004)**4),*GOLD,.001)
     w=wrist(P,p.arm,p.hand,.30,.98);p.lay(w,'#1a1512',.42,0,.002);p.h+=w*leather(p)*1.5
