@@ -558,7 +558,61 @@ def settings(browser, url):
     context.close()
 
 
+
+def expansion(browser, url):
+    context = browser.new_context(viewport={'width': 393, 'height': 852})
+    page = context.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.add_init_script("if(!localStorage.getItem('%s')) localStorage.setItem('%s', JSON.stringify({credits:5000,power:8,careerXP:100}))" % (KEY,KEY))
+    page.goto(url)
+    ready(page)
+    page.locator('#showexpansion').click()
+    page.locator('[name=customName]').fill('Test Thunder')
+    page.locator('[name=factionName]').fill('Thunder Crew')
+    page.locator('[name=customGear]').select_option('1')
+    page.locator('[name=customBuild]').select_option('2')
+    page.locator('[name=customFin]').select_option('2')
+    page.locator('[name=customSong]').select_option('1')
+    page.locator('[name=arenaPick]').select_option('1')
+    page.locator('[data-create]').click()
+    assert page.evaluate('ringsideRamp.state.save.customName') == 'Test Thunder'
+    page.locator('#closepanel').click()
+    page.reload()
+    ready(page)
+    assert page.evaluate('ringsideRamp.state.save.factionName') == 'Thunder Crew'
+    assert page.evaluate('ringsideRamp.state.save.customFin') == 2
+    for kind in ('ladder','tables','lastman','handicap','tournament','tournament','tournament'):
+        page.locator('#showspecial').click()
+        before = page.evaluate('ringsideRamp.state.save')
+        page.locator(f'[data-match="{kind}"]').click()
+        skip(page)
+        page.evaluate(RAMP)
+        assert page.evaluate('ringsideRamp.state.type') == kind
+        assert page.evaluate('ringsideRamp.state.arena') == 'Neon Coliseum'
+        if kind == 'ladder':
+            replay = page.evaluate('''() => {const R=ringsideRamp;RR.G.meter=100;R.finisher();for(let i=0;i<900&&RR.G.finT;i++)R.step(1/60);const before={hp:R.state.bossHP,credits:R.state.save.credits};document.querySelector('#replay').click();const playing=R.state.replaying;for(let i=0;i<900&&R.state.replaying;i++)R.step(1/60);return {playing,finished:!R.state.replaying,same:before.hp===R.state.bossHP&&before.credits===R.state.save.credits}}''')
+            assert replay == {'playing':True,'finished':True,'same':True}, replay
+        # Normal inputs only. Different win conditions require different positioning.
+        won = page.evaluate('''() => {const G=ringsideRamp;let seen=[];for(let i=0;i<24000&&['ring','finish'].includes(G.state.phase);i++){
+           const s=G.state,table=s.type==='tables',ladder=s.type==='ladder',last=s.type==='lastman';
+           G.steer(s.bossDown>0&&table?2.5:s.warning>0?(s.warningX>0?-3.4:3.4):0);
+           if(s.phase==='ring'){if(i%24===0&&!s.bossDown)G.strike();if(i%8===0&&(s.button.startsWith('CLIMB')||s.button==='TABLE SLAM'||s.button==='PIN!'||s.button==='HOLD!'))G.action();else if(i%50===0&&!s.bossDown&&s.warning<=0)G.action();if(!s.bossDown)G.finisher();}
+           if(!seen.includes(s.button))seen.push(s.button);G.step(1/60)}return {...G.state,seen}}''')
+        print('  expansion', kind, won['phase'], won['ringTime'], won['seen'], flush=True)
+        assert won['phase'] == 'win', won
+        assert won['save']['wins'] == before['wins'] and won['save'][kind] == before[kind]+1, won
+        if kind=='tables': assert won['tableBroken']
+        if kind=='handicap': assert won['handicapDone']
+        if kind=='tournament': assert won['save']['tourStage'] == (before['tourStage']+1)%3
+        to_menu(page)
+    assert page.evaluate('ringsideRamp.state.save.history.some(x=>x.includes("ELIMINATION CUP"))')
+    assert not errors, errors
+    print('expansion: PASS')
+    context.close()
+
 CHECKS = {
+    'expansion': expansion,
     'single': lambda b, u: journey(b, u, 'single', {'width': 393, 'height': 852}, False),
     'duo': lambda b, u: journey(b, u, 'duo', {'width': 626, 'height': 890}, False),
     'native': lambda b, u: journey(b, u, 'native-career', {'width': 626, 'height': 890}, True),

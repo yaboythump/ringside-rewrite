@@ -5,7 +5,7 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 export const RING_Y=.45,FLOOR=-.8,HALF=3.6,START=261,END=256,RAMP_W=4.25;
 export const time={value:0},excite={value:.25},fogC=new T.Color(0x0a1024);
 // three venues share one building: rows of seats, haze and light colours grow with the career
-export const VENUES=[{name:'Indie Circuit',rows:5,fog:0x130c14,beams:[[2,.85,.25],[2,.26,.34],[1.5,1.2,.85]]},{name:'Regional Arena',rows:10,fog:0x100b22,beams:[[.75,.42,2.1],[2,.28,.42],[1.5,1.35,1.1]]},{name:'World Stadium',rows:17,fog:0x0a1024,beams:[[.35,.75,2],[2,.28,.42],[1.5,1.35,1.1]]}];
+export const VENUES=[{name:'Indie Circuit',rows:5,fog:0x130c14,beams:[[2,.85,.25],[2,.26,.34],[1.5,1.2,.85]]},{name:'Regional Arena',rows:10,fog:0x100b22,beams:[[.75,.42,2.1],[2,.28,.42],[1.5,1.35,1.1]]},{name:'World Stadium',rows:17,fog:0x0a1024,beams:[[.35,.75,2],[2,.28,.42],[1.5,1.35,1.1]]},{name:'Neon Coliseum',rows:10,fog:0x140722,beams:[[.25,2.6,2.2],[2.6,.13,1.5],[.8,.55,2.1]]},{name:'Goldline Arena',rows:17,fog:0x24190b,beams:[[2.9,1.55,.15],[2.2,.44,.12],[1.8,1.5,.5]]}];
 const FONT='"Lilita One",Impact,sans-serif';
 export const canvas=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);return c};
 export function tex(w,h,f,{srgb=true,rep,an=8}={}){const t=new T.CanvasTexture(canvas(w,h,f));if(srgb)t.colorSpace=T.SRGBColorSpace;if(rep){t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(...rep)}t.anisotropy=an;return t}

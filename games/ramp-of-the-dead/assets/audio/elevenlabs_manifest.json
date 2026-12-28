@@ -79,6 +79,38 @@
     "title": [
       "malik",
       "A new champion! This arena is coming unglued!"
+    ],
+    "ambush": [
+      "malik",
+      "Look out! We have trouble on the entrance ramp!"
+    ],
+    "team": [
+      "tasha",
+      "Two partners, one devastating double team!"
+    ],
+    "ladder": [
+      "tasha",
+      "The ladder is in place! Can they make it to the top?"
+    ],
+    "tables": [
+      "malik",
+      "Right through the table! That is it!"
+    ],
+    "lastman": [
+      "tasha",
+      "The referee is counting. Can the challenger get back up?"
+    ],
+    "handicap": [
+      "malik",
+      "One opponent down, but there is still another to beat!"
+    ],
+    "cup": [
+      "tasha",
+      "Three rounds, one trophy. Welcome to the elimination cup!"
+    ],
+    "defence": [
+      "malik",
+      "The champion is putting the title on the line again!"
     ]
   },
   "effects": {
