@@ -5,7 +5,7 @@ from human import *
 from PIL import Image
 from scipy import ndimage as ndi
 import scipy.sparse as sp
-RES=2048
+RES=int(os.environ.get('RR_RES',2048)) # 1024 for quick drafts
 G=json.load(open(D+'mesh_metadata/basemesh_vertex_groups.json'))
 RIG=json.load(open(D+'rigs/standard/rig.game_engine.json')); W=json.load(open(D+'rigs/standard/weights.game_engine.json'))['weights']
 grp=lambda g:np.array([i for a,b in G[g] for i in range(a,b+1)])
@@ -100,8 +100,8 @@ def paint_skin(p,tone,blush,lip,sweat=.42,hairy=0,seed=0):
         H+=.0115*np.exp(-(((ax-.041)/(.031))**4+((z-zi)/hh)**4))
     H*=front*torso
     H-=.0035*np.exp(-(ax/.007)**2)*ss(1.17,1.22,z)*ss(1.60,1.50,z)*front*torso
-    H-=.007*np.exp(-(((z-1.462)-.055*np.cos((ax-.115)*16)*-1-.02)/.011)**2)*ss(.02,.05,ax)*ss(.215,.17,ax)*front*torso  # under-pec line
-    sh=(P-j0('upperarm_l')*np.array([1,1,1]))if 0 else None;H-=.005*np.exp(-((p.ua-.50+.10*np.cos((p.y+.03)*30))/.055)**2)*p.arm*ss(.35,.45,p.ua+.0)  # deltoid tie-in
+    H-=.0045*np.exp(-(((z-1.462)-.055*np.cos((ax-.115)*16)*-1-.02)/.011)**2)*ss(.02,.05,ax)*ss(.215,.17,ax)*front*torso  # under-pec line
+    sh=(P-j0('upperarm_l')*np.array([1,1,1]))if 0 else None;H-=.0022*np.exp(-((p.ua-.50+.10*np.cos((p.y+.03)*30))/.055)**2)*p.arm*ss(.35,.45,p.ua+.0)  # deltoid tie-in
     H-=.004*np.exp(-((p.y+.028)/.009)**2)*p.arm*ss(.45,.6,p.ua)*ss(1.0,.9,p.ua)  # biceps / triceps split
     for k in range(4): # serratus / ribs
         l=(z-(1.44-.042*k))+.75*(ax-.15);H+=.0045*np.exp(-(l/.013)**2)*ss(.115,.14,ax)*ss(.215,.18,ax)*torso*ss(.05,.4,1-np.abs(y+.03)*6)
@@ -113,16 +113,17 @@ def paint_skin(p,tone,blush,lip,sweat=.42,hairy=0,seed=0):
     # veins on arms
     v=np.abs(fbm(P*np.array([1,1,.45]),.055,2,seed+20)-.5);H+=.0011*np.exp(-(v/.022)**2)*p.arm*ss(.35,.8,p.fa+p.arm-.6)
     H+=.00030*(noise(P,.0035,2)-.5)+.0004*(fine-.5)
-    crease=np.clip(-ndi.gaussian_laplace(H,3)*0+(-H/.008),0,1);c=c*(1-.42*crease[...,None])
+    crease=np.clip(-ndi.gaussian_laplace(H,3)*0+(-H/.008),0,1);c=c*(1-.30*crease[...,None])
     p.lay(np.ones_like(z),c,None,0,0,True);p.h=p.h+H
     r=sweat+.16*(fbm(P,.03,3,seed+5)-.5)+.10*(big-.5);p.rough=np.clip(r+.08*p.hand,.24,.8)
     ln=maskimg('lips',RES);p.lay(ln*p.head*.8,lip,.38,0,0,True)
     p.lay(maskimg('aureolae',RES)*(1-p.head)*.7,base*np.array([.70,.52,.48]),None,0,.0006,True)
     p.lay(maskimg('fingernails',RES)*p.hand*.6,np.clip(base*1.12+.04,0,1),.3,0,0,True)
-def face(p,brow,beard=0,beardcol=None,scalp=0):
+def face(p,brow,beard=0,beardcol=None,scalp=0,angry=0):
     ex,ez=EYE[0],EYE[2];X,z,y=p.ax,p.z,p.y;f=p.head*ss(-.06,-.09,y)
-    b=np.exp(-((z-(ez+.0225+.10*(X-.018)-1.6*np.maximum(0,X-.045)**1.2))/.0052)**4)*ss(.008,.016,X)*ss(.063,.052,X)
+    b=np.exp(-((z-(ez+.0225-.004*angry+(.10+.34*angry)*(X-.018)-1.6*np.maximum(0,X-.045)**1.2))/.0052)**4)*ss(.008,.016,X)*ss(.063,.052,X)
     n=.55+.45*noise(p.P*np.array([1,1,.3]),.0022,4);p.lay(b*f*n*1.25,brow,.7,0,.0008,True)
+    if angry: p.h-=.0016*angry*f*np.exp(-((X-.007-.10*(z-ez-.03))/.0022)**2)*ss(ez+.008,ez+.018,z)*ss(ez+.050,ez+.036,z) # frown lines
     p.lay(np.exp(-(((X-ex)/.021)**4+((z-ez)/.0125)**4))*f*.45,'#1c0f0c',None,None,0,True) # eye socket and lash line
     if beard:
         m=beard_mask(p.P)*p.head;p.lay(np.clip(m*beard*(.6+.6*noise(p.P,.0025,8)),0,1),beardcol,.75,0,.0004,True)
@@ -133,7 +134,7 @@ def beard_mask(P):
     jaw=ss(ez-.045,ez-.062,z+(ax-.03)*-.35)*ss(-.015,-.04,y)*ss(ez-.165,ez-.14,z)
     mouth=np.exp(-((ax/.024)**4+((z-(ez-.0805))/.0085)**4));mus=np.exp(-((ax/.034)**4+((z-(ez-.062))/.010)**4))*ss(-.1,-.12,y)
     side=ss(.052,.060,ax)*ss(ez+.02,ez-.02,z)*ss(.0,-.03,y)*ss(ez-.12,ez-.08,z)
-    return np.clip(np.maximum(np.maximum(jaw,mus),side)-mouth*1.4,0,1)
+    return np.clip(np.maximum(np.maximum(jaw,mus),side)-mouth*1.4,0,1)*ss(.086,.080,ax+.25*np.maximum(0,y+.02))
 def scalp_mask(P):
     ax=np.abs(P[...,0]);y,z=P[...,1],P[...,2];ez=EYE[2]
     line=ez+.066-.9*np.maximum(0,ax-.045)-ss(-.085,-.0,y)*.055-ss(.0,.06,y)*.075

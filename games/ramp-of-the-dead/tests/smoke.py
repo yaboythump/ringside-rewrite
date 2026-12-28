@@ -16,6 +16,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 KEY = 'ringside-ramp-v1'
 BOSS_MODELS = {'The Iron King': 'king', 'Gutter Jack': 'jack', 'Titan Maul': 'titan', 'The Phantom': 'phantom'}
+BOSS_FINISHERS = {'chair': 'GUTTER BREAKER', 'quake': 'FAULT LINE SLAM', 'vanish': 'PHANTOM ECLIPSE', 'slam': 'IRON VERDICT'}
 BRIDGE = """window.calls=[];window.RampNative={getItem:k=>k==='ringside-ramp-v1'?JSON.stringify({wins:8,credits:230,leader:0,power:0,recruits:0}):null,
 setItem:(k,v)=>calls.push(['save',k,v]),activateAudio:()=>calls.push(['audio']),haptic:()=>calls.push(['haptic'])}"""
 # Run the ramp as an attentive player: dodge what is coming, take the better gate, charge into rival packs.
@@ -344,11 +345,12 @@ def signatures(browser, url):
             seen[attack, plan] = page.evaluate("""plan=>{const R=ringsideRamp;let i=0;while(R.state.warnKind!==%s&&i++<2400){R.steer(R.state.warning>0?(R.state.warningX>0?-3.4:3.4):0);R.step(1/60)}
                 RR.G.nextJab=1e9;RR.G.jabAt=0;const s=R.state,hp=s.factionHP,meter=s.meter;let pressed=false,ok=null;i=0;while(R.state.warning>0&&i++<400){const q=R.state;R.steer(plan==='dodge'?(q.warningX>0?-3.4:3.4):q.warningX);
                 if(!pressed&&(plan==='counter'&&q.warning<.36||plan==='early'&&q.warning<.6)){pressed=true;ok=R.action()}R.step(1/60)}for(let k=0;k<8;k++)R.step(1/60);
-                const e=R.state;return {kind:s.warnKind,lost:hp-e.factionHP,down:e.bossDown>0,ok,gain:e.meter-meter}}""" % json.dumps(attack), plan)
+                const show=RR.G.bf?.F.name;i=0;while(RR.G.bf&&i++<900)R.step(1/60);const e=R.state;return {show,kind:s.warnKind,lost:hp-e.factionHP,down:e.bossDown>0,ok,gain:e.meter-meter}}""" % json.dumps(attack), plan)
             context.close()
         got = {plan: seen[attack, plan] for plan in ('stand', 'dodge', 'counter', 'early')}
         assert all(g['kind'] == attack for g in got.values()), got
         assert got['stand']['lost'] > 10 and got['early']['ok'] is False and got['early']['lost'] > 10, got
+        assert got['stand']['show'] == got['early']['show'] == BOSS_FINISHERS[attack] and not got['dodge'].get('show') and not got['counter'].get('show'), got
         assert got['dodge']['lost'] == 0 and got['counter']['ok'] and got['counter']['lost'] == 0, got
         assert got['counter']['down'] == (attack != 'quake'), got  # the ring shaker is jumped, not reversed
     print('signatures: PASS', ', '.join(sorted({k[0] for k in seen})))
@@ -363,11 +365,11 @@ def rules(browser, url):
     ready(page)
     play(page)
     page.evaluate(RAMP)
-    out = page.evaluate("""()=>{const R=ringsideRamp,G=RR.G,run=(n,f)=>{for(let i=0;i<n&&!f?.();i++)R.step(1/60)};G.nextSlam=G.nextJab=1e9;run(30);const o={};
+    out = page.evaluate("""()=>{const R=ringsideRamp,G=RR.G,run=(n,f)=>{for(let i=0;i<n&&!f?.();i++)R.step(1/60)},heroes0=()=>!RR.actors().some(a=>a.down>0);G.nextSlam=G.nextJab=1e9;run(30);const o={};
         o.standing=R.state.button;G.bossHP=G.bossMax*.9;G.bossDown=1;o.fresh=R.state.button;run(200,()=>G.bossDown<=0);run(120);
         G.bossHP=G.bossMax*.30;G.bossDown=1;o.weak=R.state.button;o.pin=R.action();run(400,()=>!R.state.pin);o.kicked=R.state.phase;o.again=R.action();
         run(600,()=>G.wind>0);o.rally=R.state.winded;const low=R.state.bossHP;run(150);o.healed=R.state.bossHP>low+G.bossMax*.15;
-        run(200);G.bossHP=0;G.bossDown=1;R.action();run(60);o.count=R.state.pin&&R.state.pin.hold;run(200,()=>R.state.phase!=='ring');o.end=R.state.phase;o.wins=R.state.save.wins;return o}""")
+        run(200);G.nextSlam=1e9;run(600,()=>!G.bf&&G.slam<=0&&G.warning<=0&&heroes0());G.bossHP=0;G.bossDown=1;R.action();run(60);o.count=R.state.pin&&R.state.pin.hold;run(200,()=>R.state.phase!=='ring');o.end=R.state.phase;o.wins=R.state.save.wins;return o}""")
     assert out['standing'] == 'GRAPPLE' and out['fresh'] == 'GRAPPLE' and out['weak'] == 'PIN!' and out['pin'], out
     assert out['kicked'] == 'ring' and out['again'] is False and out['rally'] and out['healed'] and out['count'] == 1 and out['end'] == 'finish' and out['wins'] == 10, out
     print('rules: PASS (kick-out, second wind, three count)')
@@ -464,11 +466,100 @@ def finishers(browser, url):
     print('finishers: PASS, seconds', lengths)
 
 
+def bossfins(browser, url):
+    """Boss finishers: damage once, both wrestlers stay in the ring, control comes back; entrance gear never reaches the ring."""
+    lengths = {}
+    for wins, attack, size in ((0, 'chair', (393, 852)), (1, 'quake', (626, 890)), (2, 'vanish', (393, 852)), (9, 'slam', (890, 626))):
+        context = browser.new_context(viewport={'width': size[0], 'height': size[1]})
+        page = context.new_page()
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.add_init_script("localStorage.setItem('%s',JSON.stringify({wins:%d,leader:%d}))" % (KEY, wins, wins % 3))
+        page.goto(url)
+        ready(page)
+        page.locator('#go').click()
+        page.wait_for_function("ringsideRamp.state.phase==='walkout'", timeout=60000)
+        gear = """()=>{const a=RR.actors().find(a=>a.kind==='king'),on=n=>!!a&&Object.entries(a.parts).some(([k,l])=>k.startsWith(n)&&l.some(o=>o.visible));return {mantle:on('mantle'),worn:on('belt'),held:RR.shots.belt()}}"""
+        page.evaluate('for(let i=0;i<150;i++)ringsideRamp.step(1/60)')
+        page.evaluate('RR.draw()')
+        entrance = page.evaluate(gear)
+        assert entrance == {'mantle': wins == 9, 'worn': False, 'held': wins == 9}, entrance
+        skip(page)
+        page.evaluate(RAMP)
+        out = page.evaluate("""attack=>{const R=ringsideRamp,G=RR.G;while(G.ringTime<.5)R.step(1/60);G.nextSlam=G.nextJab=1e9;G.factionHP=G.ringMax;const hp=R.state.factionHP,boss=R.state.bossHP;
+            G.sig=true;RR.bossFinisher(attack);let n=0,drops=0,last=hp,bad=0,fx={ghosts:0,swirl:false,crack:false};const name=document.querySelector('#plate').textContent,plate=!document.querySelector('#plate').hidden,held=[R.strike(),R.finisher(),R.action()].some(x=>x===true);
+            while(G.bf&&n<3000){R.step(1/60);n++;const s=R.state,x=RR.lead();if(s.factionHP<last){drops++;last=s.factionHP}fx.ghosts=Math.max(fx.ghosts,RR.shots.ghosts());fx.swirl||=RR.shots.swirl();fx.crack||=RR.shots.crack();
+            if(![x.x,x.y,x.z,s.bossX,s.bossZ].every(Number.isFinite)||Math.abs(x.x)>3.4||Math.abs(x.z)>3.4||Math.abs(s.bossX)>3.4||Math.abs(s.bossZ)>3.4)bad++}
+            const lost=hp-R.state.factionHP;for(let i=0;i<150;i++)R.step(1/60);return {n,drops,bad,lost,fx,name,plate,held,boss:boss-R.state.bossHP,phase:R.state.phase,y:RR.lead().y,hidden:document.querySelector('#plate').hidden,cine:document.body.classList.contains('cine'),swirl:RR.shots.swirl(),ghosts:RR.shots.ghosts()}}""", attack)
+        assert out['drops'] == 1 and out['bad'] == 0 and out['lost'] > 5 and not out['held'], out
+        assert out['name'] == BOSS_FINISHERS[attack] and out['plate'] and out['hidden'] and not out['cine'], out
+        assert out['phase'] == 'ring' and abs(out['y'] - .45) < .01 and not out['swirl'] and not out['ghosts'], out
+        assert out['fx']['ghosts'] == (3 if attack == 'vanish' else 0) and out['fx']['swirl'] == (attack in ('vanish', 'slam')) and out['fx']['crack'] == (attack == 'quake'), out
+        page.evaluate('RR.draw()')
+        ring = page.evaluate(gear)
+        assert not ring['mantle'] and not ring['worn'] and not ring['held'], ring
+        # a finisher that ends the match hands over to the result screen once
+        end = page.evaluate("""attack=>{const R=ringsideRamp,G=RR.G;let i=0;while((G.bf||G.finT||G.pin)&&i++<900)R.step(1/60);G.factionHP=1;G.rallied=true;G.count=1;const c=RR.save.credits;RR.bossFinisher(attack);i=0;while(!['win','lose'].includes(R.state.phase)&&i++<2400)R.step(1/60);return {phase:R.state.phase,bf:!!G.bf,plate:document.querySelector('#plate').hidden,paid:RR.save.credits-c-G.earned}}""", attack)
+        assert end['phase'] == 'lose' and not end['bf'] and end['plate'] and end['paid'] == 0, end
+        assert not errors, errors
+        lengths[attack] = round(out['n'] / 60, 1)
+        context.close()
+    print('bossfins: PASS, seconds', lengths)
+
+
+def settings(browser, url):
+    """Old saves keep working; five volumes, mute and vibration persist; one track plays at a time and few stay decoded."""
+    context = browser.new_context(viewport={'width': 393, 'height': 852})
+    page = context.new_page()
+    problems = []
+    page.on('pageerror', lambda e: problems.append(str(e)))
+    page.on('console', lambda m: problems.append(m.text) if m.type in ('warning', 'error') and ('unavailable' in m.text or m.text.startswith(('track', 'theme'))) else None)
+    page.goto(url)
+    page.evaluate("([k,v])=>localStorage.setItem(k,v)", [KEY, json.dumps({'wins': 4, 'credits': 321, 'leader': 1, 'power': 2, 'recruits': 3, 'volMusic': 'loud', 'volSfx': 7})])
+    page.reload()
+    ready(page)
+    save = page.evaluate('ringsideRamp.state.save')
+    assert [save[k] for k in ('wins', 'credits', 'leader', 'power', 'recruits')] == [4, 321, 1, 2, 3], save
+    assert save['volMusic'] == .8 and save['volSfx'] == 1 and save['haptics'] is True, save
+    page.locator('#showsettings').click()
+    page.wait_for_function("RR.sound.state==='running'&&RR.sound.playing?.name==='main'&&RR.sound.playing.recorded", timeout=60000)
+    for key, value in (('volMusic', 35), ('volCrowd', 0), ('volVoice', 50)):
+        page.locator(f'[data-vol={key}]').evaluate("(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}", value)
+    page.locator('[data-set=haptics]').click()
+    page.wait_for_function("Math.abs(RR.sound.graph.bus.music.gain.value-.35)<.02&&RR.sound.graph.bus.crowd.gain.value<.02")
+    page.locator('[data-set=mute]').click()
+    page.wait_for_function("RR.sound.graph.master.gain.value<.01")
+    page.locator('[data-set=mute]').click()
+    page.reload()
+    ready(page)
+    save = page.evaluate('ringsideRamp.state.save')
+    assert (save['volMusic'], save['volCrowd'], save['volVoice'], save['haptics'], save['mute'], save['wins']) == (.35, 0, .5, False, False, 4), save
+    page.locator('#showroster').click()
+    assert page.locator('#turn').is_visible() and 'Live Wire' in page.locator('#who').inner_text()
+    page.locator('[data-hero="2"]').click()
+    assert 'Heavy on Gold' in page.locator('#who').inner_text()
+    page.locator('#closepanel').click()
+    page.locator('#showcareer').click()
+    assert 'Fault line slam' in page.locator('#next').inner_text()
+    page.locator('#closepanel').click()
+    page.locator('#go').click()
+    page.wait_for_function("ringsideRamp.state.phase==='walkout'", timeout=60000)
+    page.wait_for_function("RR.sound.playing?.name==='titan'&&RR.sound.playing.recorded", timeout=60000)
+    skip(page)
+    page.wait_for_function("RR.sound.playing?.name==='gold'")
+    page.evaluate(RAMP)
+    page.wait_for_function("RR.sound.playing?.name==='main'")
+    assert page.evaluate('RR.sound.cached.length') <= 3
+    assert not problems, problems
+    print('settings: PASS')
+    context.close()
+
+
 CHECKS = {
     'single': lambda b, u: journey(b, u, 'single', {'width': 393, 'height': 852}, False),
     'duo': lambda b, u: journey(b, u, 'duo', {'width': 626, 'height': 890}, False),
     'native': lambda b, u: journey(b, u, 'native-career', {'width': 626, 'height': 890}, True),
-    'controls': all_controls, 'movement': movement, 'defeat': defeat, 'power': power_route, 'render': render, 'finishers': finishers, 'specials': specials, 'signatures': signatures, 'rules': rules, 'walkouts': walkouts, 'ramp': ramp, 'career': career,
+    'controls': all_controls, 'movement': movement, 'defeat': defeat, 'power': power_route, 'render': render, 'finishers': finishers, 'bossfins': bossfins, 'settings': settings, 'specials': specials, 'signatures': signatures, 'rules': rules, 'walkouts': walkouts, 'ramp': ramp, 'career': career,
 }
 
 if __name__ == '__main__':
