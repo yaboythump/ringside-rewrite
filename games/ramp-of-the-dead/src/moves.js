@@ -1,6 +1,6 @@
 import {clip,pose,STANCE} from './rig.js';
 const N0=pose({py:.985,bx:.16,by:-.90,bz:.14,bf:.55,fx:.06,fk:.12,fw:.2});           // relaxed upright
-const LIE={py:.115,ppitch:-1.52,air:1,sx:.05,hx:.18,bx:.62,by:-.52,bz:-.16,bf:.35,fx:.13,fy:.02,fz:.02,fp:.55,fw:.35,fk:.5,laz:.16,lay:.10}; // flat on the back
+export const LIE={pyaw:0,sy:0,py:.115,ppitch:-1.52,air:1,sx:.05,hx:.18,bx:.62,by:-.50,bz:.10,bf:.35,fx:.13,fy:.02,fz:.02,fp:.55,fw:.35,fk:.5,laz:.16,lay:.10}; // flat on the back
 export const M={
  idle:clip([{t:0},{t:.55,py:.905,sx:.19,ly:-.07,ry:-.15,hx:-.12,lz:.68},{t:1.1}],{loop:true}),
  bossIdle:clip([{t:0,py:.95,sx:.10,pyaw:0,sy:0,hy:0,bx:.34,by:-.52,bz:.36,bf:.7,fx:.16,laz:.08,raz:-.06,fw:.3},{t:.8,py:.93,sx:.16,pyaw:0,sy:.08,hy:-.05,hz:.06,bx:.38,by:-.46,bz:.38,bf:.95,fx:.16,laz:.08,raz:-.06,fw:.3},{t:1.6,py:.95,sx:.10,pyaw:0,sy:0,hy:0,bx:.34,by:-.52,bz:.36,bf:.7,fx:.16,laz:.08,raz:-.06,fw:.3}],{loop:true}),
