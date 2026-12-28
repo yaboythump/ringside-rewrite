@@ -108,6 +108,11 @@ jobs:
           print("cash after two hours away:", game["cash"])
           assert game["cash"] > 10000 and game["rooms"][0]["staff"]
           PY
+          for f in "$RUNNER_TEMP"/shots/*.png; do
+            small="$RUNNER_TEMP/$(basename "$f" .png).jpg"
+            sips -s format jpeg -Z 1000 "$f" --out "$small" >/dev/null
+            echo "BEGIN_IMG $(basename "$small")"; base64 -i "$small" | tr -d '\n'; echo; echo "END_IMG"
+          done
       - uses: actions/upload-artifact@v4
         if: always() && github.ref != 'refs/heads/main'
         with:
