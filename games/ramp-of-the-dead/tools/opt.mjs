@@ -5,11 +5,11 @@ const LOD=[['lod1',.36,.01],['lod2',.13,.04]];
 for(const spec of process.argv.slice(2)){const [n,sz]=spec.split(':');const doc=await io.read(`../out/${n}.glb`),root=doc.getRoot(),mesh=root.listMeshes()[0],buf=root.listBuffers()[0];
  const skin=root.listSkins()[0],node=root.listNodes().find(x=>x.getMesh());
  const names=mesh.listPrimitives().map(p=>p.getMaterial().getName());const log=[];
- for(const p of mesh.listPrimitives()){const mn=p.getMaterial().getName(),nm=mn==='hair'?'hair':mn==='belt'?'belt':'body';const m=doc.createMesh(nm);m.addPrimitive(p);const nd=doc.createNode(nm).setMesh(m).setSkin(skin);root.listScenes()[0].addChild(nd);
+ for(const p of mesh.listPrimitives()){const mn=p.getMaterial().getName(),nm=['hair','belt','mantle'].includes(mn)?mn:'body';const m=doc.createMesh(nm);m.addPrimitive(p);const nd=doc.createNode(nm).setMesh(m).setSkin(skin);root.listScenes()[0].addChild(nd);
   const pos=p.getAttribute('POSITION').getArray(),nrm=p.getAttribute('NORMAL').getArray(),uv=p.getAttribute('TEXCOORD_0').getArray(),V=pos.length/3,ix=new Uint32Array(p.getIndices().getArray());log.push(nm+' '+ix.length/3);
   const at=new Float32Array(V*5);for(let i=0;i<V;i++){at.set(nrm.subarray(i*3,i*3+3),i*5);at.set(uv.subarray(i*2,i*2+2),i*5+3)}
   if(nm==='hair'){ // fewer shells at a distance
-   const L={king:21,gold:15,jack:17,titan:16}[n]||8;for(const [l,k] of [['lod1',2],['lod2',4]]){const per=ix.length/3/(L);const out=[];/* layers are stored in order; keep every k-th run of triangles */const run=Math.round(ix.length/3/L);for(let t=0;t<ix.length/3;t++)if(Math.floor(t/run)%k===k-1)out.push(ix[t*3],ix[t*3+1],ix[t*3+2]);mk(l,out)}continue}
+   const L={king:21,gold:15,jack:28,titan:16,volt:16}[n]||8;for(const [l,k] of [['lod1',2],['lod2',4]]){const per=ix.length/3/(L);const out=[];/* layers are stored in order; keep every k-th run of triangles */const run=Math.round(ix.length/3/L);for(let t=0;t<ix.length/3;t++)if(Math.floor(t/run)%k===k-1)out.push(ix[t*3],ix[t*3+1],ix[t*3+2]);mk(l,out)}continue}
   for(const [l,r,e] of LOD){const [out]=MeshoptSimplifier.simplifyWithAttributes(ix,pos,3,at,5,[.25,.25,.25,1.2,1.2],null,Math.floor(ix.length/3*r)*3,e,['Prune']);mk(l,out)}
   function mk(l,arr){const q=doc.createPrimitive().setMaterial(p.getMaterial()).setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint32Array(arr)).setBuffer(buf));for(const s of p.listSemantics())q.setAttribute(s,p.getAttribute(s));const mm=doc.createMesh(nm+'_'+l).addPrimitive(q);root.listScenes()[0].addChild(doc.createNode(nm+'_'+l).setMesh(mm).setSkin(skin));log.push(l+' '+arr.length/3)}}
  node.dispose();mesh.dispose();

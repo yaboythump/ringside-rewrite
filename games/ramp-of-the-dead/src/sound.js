@@ -1,7 +1,10 @@
 // Sound: original entrance themes, crowd, ring announcer and impact effects.
-// Themes are written as note patterns below and rendered once each, off the main clock, into short loops.
+// Each wrestler has a recorded entrance track; the note patterns below are only the fallback if a file cannot be read.
 import {VOICE} from './voice.js';
-let ac,master,music,voice,bed,clips,noise,muted=false,wanted=.25,loops={},rendering={},playing=null,current='';
+import {TRACKS,CUES} from './tracks.js';
+let ac,master,music,dip,voice,bed,clips,cues,noise,get,muted=false,loops={},rendering={},playing=null,current='',seq=0;
+// volume groups the player can set, 0 to 1
+const vol={music:1,crowd:1,sfx:1,ui:1,voice:1},bus={};
 const clampv=(v,a,b)=>Math.min(b,Math.max(a,v));
 
 /* ---------- themes ----------
@@ -50,34 +53,57 @@ async function render(name){const s=THEMES[name],beat=60/s.bpm/4,len=beat*64,rat
  const n=Math.round(len*rate),b=ac.createBuffer(2,n,rate);let sum=0,peak=0;for(let c=0;c<2;c++){const src=r.getChannelData(c),d=b.getChannelData(c);d.set(src.subarray(0,n));for(let i=n;i<src.length&&i-n<n;i++)d[i-n]+=src[i];for(let i=0;i<n;i++){sum+=d[i]*d[i];peak=Math.max(peak,Math.abs(d[i]))}}
  const k=Math.min(.17/Math.sqrt(sum/n/2),.95/peak);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]*=k}return b}
 
+// recorded track: decoded when needed, levelled, and its end blended into its opening so it loops without a seam
+const decode=b=>new Promise((ok,no)=>{const p=ac.decodeAudioData(b,ok,no);p?.catch?.(()=>{})});
+async function loadTrack(name){const {end,x}=TRACKS[name],src=await decode(await get('audio/'+name+'.mp3')),sr=src.sampleRate,n=Math.round((end+x)*sr),f=Math.round(x*sr);if(src.length<n)throw Error('track too short: '+name);
+ const b=ac.createBuffer(2,n,sr);let sum=0,peak=0;for(let c=0;c<2;c++){const s=src.getChannelData(Math.min(c,src.numberOfChannels-1)),d=b.getChannelData(c);d.set(s.subarray(0,n));for(let i=0;i<f;i++){const k=i/f*Math.PI/2;d[n-f+i]=s[n-f+i]*Math.cos(k)+s[i]*Math.sin(k)}for(let i=0;i<n;i++){sum+=d[i]*d[i];peak=Math.max(peak,Math.abs(d[i]))}}
+ const k=Math.min(.16/Math.sqrt(sum/n/2),.95/peak);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]*=k}b.from=x;b.recorded=true;return b}
+const MIX={hit:['punch',.8],big:['slam',1],bell:['bell',.9],finisher:['finisher',.9],power:['power',.8],win:['victory',.9],tap:['menu',.8]};
+
 export const sound={
+ // volume 0 to 1 for music, crowd, sfx, ui or voice
+ volume(k,v){vol[k]=clampv(v,0,1);if(bus[k])bus[k].gain.setTargetAtTime(vol[k],ac.currentTime,.02)},
+ // pull the music down for a moment so a big impact or a call stands out
+ duck(to=.45,hold=.35){if(!ac)return;const g=dip.gain,t=ac.currentTime;g.cancelScheduledValues(t);g.setTargetAtTime(to,t,.02);g.setTargetAtTime(1,t+hold,.18)},
+ cue(name,{gain=1,delay=0,to='sfx'}={}){if(!cues||ac.state!=='running')return false;const [a,d]=CUES[name],s=ac.createBufferSource(),g=ac.createGain();s.buffer=cues;g.gain.value=gain;s.connect(g).connect(bus[to]);s.start(ac.currentTime+delay,a,d);return true},
+ get playing(){return playing?{name:current,recorded:!!playing.s.buffer.recorded,sources:1}:null},get cached(){return Object.keys(loops)},get volumes(){return {...vol}},get graph(){return {master,bus,music,dip}},
  get state(){return ac?.state},get context(){return ac},themes:Object.keys(THEMES),render:n=>render(n),
- // `fetchVoice` returns the encoded voice file; it is decoded once, after the first tap has unlocked audio
- start(fetchVoice){if(ac)return;try{ac=new(window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=muted?0:.80;const lim=ac.createDynamicsCompressor();lim.threshold.value=-8;lim.ratio.value=8;lim.attack.value=.002;lim.release.value=.16;
+ // `files` returns the bytes of an asset by name; everything is decoded after the first tap has unlocked audio
+ start(files){if(ac)return;try{get=files;ac=new(window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=muted?0:.80;const lim=ac.createDynamicsCompressor();lim.threshold.value=-8;lim.ratio.value=8;lim.attack.value=.002;lim.release.value=.16;
    // whatever still gets past the limiter is rounded off instead of crackling
    const soft=ac.createWaveShaper(),curve=new Float32Array(4097);for(let i=0;i<4097;i++){const x=(i/2048-1)*4;curve[i]=Math.abs(x)<.7?x:Math.sign(x)*(.7+.27*Math.tanh((Math.abs(x)-.7)/.27))}soft.curve=curve;const down=ac.createGain();down.gain.value=.25;
    master.connect(lim).connect(down).connect(soft).connect(ac.destination);
-   music=ac.createGain();music.gain.value=0;music.connect(master);voice=ac.createGain();voice.connect(master);bed=ac.createGain();bed.gain.value=.12;bed.connect(master);
+   for(const k in vol){bus[k]=ac.createGain();bus[k].gain.value=vol[k];bus[k].connect(master)}
+   dip=ac.createGain();dip.connect(bus.music);music=ac.createGain();music.gain.value=0;music.connect(dip);voice=bus.voice;bed=ac.createGain();bed.gain.value=.12;bed.connect(bus.crowd);
    noise=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
-   Promise.resolve(fetchVoice()).then(b=>new Promise((ok,no)=>{const p=ac.decodeAudioData(b,ok,no);p?.catch?.(()=>{})})).then(b=>{clips=b;const [a,n]=VOICE.bed,s=ac.createBufferSource();s.buffer=b;s.loop=true;s.loopStart=a;s.loopEnd=a+n;s.connect(bed);s.start(0,a)}).catch(e=>console.warn('voices unavailable',e))}catch(e){ac=null}},
+   const read=n=>Promise.resolve(get(n)).then(decode),loop=(b,a,e,g)=>{const s=ac.createBufferSource(),v=ac.createGain();v.gain.value=g;s.buffer=b;s.loop=true;s.loopStart=a;s.loopEnd=e;s.connect(v).connect(bed);s.start(0,a)};
+   read('voice.mp3').then(b=>{clips=b;const [a,n]=VOICE.bed;loop(b,a,a+n,.7)}).catch(e=>console.warn('voices unavailable',e));
+   read('audio/sfx.mp3').then(b=>cues=b).catch(e=>console.warn('effects unavailable',e));
+   loadTrack('crowd').then(b=>loop(b,b.from,b.duration,.55)).catch(e=>console.warn('crowd unavailable',e))}catch(e){console.warn(e);ac=null}},
  resume(){if(ac&&ac.state!=='running')ac.resume().catch(()=>{})},suspend(){ac?.suspend().catch(()=>{})},
  mute(m){muted=m;if(master)master.gain.value=m?0:.80},
  // how loud the hall is, 0 to 1
  crowd(k){wanted=k;if(!bed)return;const g=bed.gain,to=.05+clampv(k,0,1.2)*.34;g.value+=(to-g.value)*.06},
  // play a recorded line; returns its spoken length so calls can be queued
- say(name,{gain=1,delay=0,rate=1}={}){const v=VOICE[name];if(!v)return 0;if(clips&&ac.state==='running'){const s=ac.createBufferSource(),g=ac.createGain();s.buffer=clips;s.playbackRate.value=rate;g.gain.value=gain;s.connect(g).connect(voice);s.start(ac.currentTime+delay,v[0],v[1]);
+ say(name,{gain=1,delay=0,rate=1}={}){const v=VOICE[name];if(!v)return 0;if(clips&&ac.state==='running'){const s=ac.createBufferSource(),g=ac.createGain();s.buffer=clips;s.playbackRate.value=rate;g.gain.value=gain;s.connect(g).connect(name.startsWith('c_')?bus.crowd:voice);s.start(ac.currentTime+delay,v[0],v[1]);
    // lower the music under the announcer
-   if(!name.startsWith('c_')&&music){const t=ac.currentTime+delay,to=music.level||0;music.gain.setTargetAtTime(to*.42,t,.05);music.gain.setTargetAtTime(to,t+v[1]-1,.25)}}return (v[1]-1.15)/rate},
- prepare(name){if(!ac||loops[name]||rendering[name])return rendering[name];return rendering[name]=render(name).then(b=>{const k=Object.keys(loops);if(k.length>2)delete loops[k.find(x=>x!==current)];loops[name]=b}).catch(e=>console.warn('theme',e)).finally(()=>delete rendering[name])},
- // start a theme, fading out whatever was playing
- theme(name,level=.8){if(!ac)return;if(name===current&&playing){music.level=level;music.gain.setTargetAtTime(level,ac.currentTime,.3);return}this.quiet(.12);current=name;const go=()=>{if(current!==name||!loops[name]||playing)return;const s=ac.createBufferSource(),g=ac.createGain();s.buffer=loops[name];s.loop=true;s.connect(g).connect(music);s.start();playing={s,g};music.level=level;music.gain.cancelScheduledValues(ac.currentTime);music.gain.setValueAtTime(level,ac.currentTime)};loops[name]?go():this.prepare(name)?.then(go)},
- quiet(fade=.5){current='';if(!playing)return;const {s,g}=playing,t=ac.currentTime;g.gain.setValueAtTime(1,t);g.gain.linearRampToValueAtTime(.0001,t+fade);s.stop(t+fade+.05);playing=null},
- fx(k){if(!ac||ac.state!=='running')return;const now=ac.currentTime,tone=(f0,f1,d,type,v,at=0)=>{const o=ac.createOscillator(),g=ac.createGain(),t=now+at;o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(master);o.start(t);o.stop(t+d+.02)},
-  air=(type,hz,v,d,at=0,Q=.7)=>{const n=ac.createBufferSource(),h=ac.createGain(),f=ac.createBiquadFilter(),t=now+at;n.buffer=noise;f.type=type;f.frequency.value=hz;f.Q.value=Q;h.gain.setValueAtTime(v,t);h.gain.exponentialRampToValueAtTime(.001,t+d);n.connect(f).connect(h).connect(master);n.start(t,Math.random());n.stop(t+d+.05)};
+   if(!name.startsWith('c_')&&music){const t=ac.currentTime+delay;dip.gain.setTargetAtTime(.42,t,.05);dip.gain.setTargetAtTime(1,t+v[1]-1,.25)}}return (v[1]-1.15)/rate},
+ // keeps at most three tracks decoded: what is playing, and what comes next
+ prepare(name){if(!ac)return;if(loops[name]){const b=loops[name];delete loops[name];loops[name]=b;return Promise.resolve()}return rendering[name]??=loadTrack(name).catch(e=>{console.warn('track '+name,e);return render(THEMES[name]?name:'vex')}).then(b=>{loops[name]=b;const k=Object.keys(loops);if(k.length>3)delete loops[k.find(x=>x!==current&&x!==name)]}).catch(e=>console.warn('theme',e)).finally(()=>delete rendering[name])},
+ // start a track from its first beat, fading out whatever was playing
+ theme(name,level=.8,{fade=.25,rise=.01}={}){if(!ac)return;if(name===current){music.level=level;if(playing)playing.g.gain.setTargetAtTime(level,ac.currentTime,.12);return}this.quiet(fade);current=name;music.level=level;const id=++seq;music.gain.value=1;
+  const go=()=>{if(id!==seq||current!==name||!loops[name]||playing)return;const s=ac.createBufferSource(),g=ac.createGain(),t=ac.currentTime,b=loops[name];s.buffer=b;s.loop=true;if(b.recorded){s.loopStart=b.from;s.loopEnd=b.duration}g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(music.level,t+Math.max(rise,.005));s.connect(g).connect(music);s.start();playing={s,g}};loops[name]?go():this.prepare(name)?.then(go)},
+ quiet(fade=.3){current='';seq++;if(!playing)return;const {s,g}=playing,t=ac.currentTime;const v=g.gain.value;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(v,t);g.gain.linearRampToValueAtTime(.0001,t+fade);s.stop(t+fade+.05);playing=null},
+ fx(k){if(!ac||ac.state!=='running')return;const now=ac.currentTime,out=k==='tap'?bus.ui:bus.sfx,m=MIX[k],played=m&&this.cue(m[0],{gain:m[1],to:k==='tap'?'ui':'sfx'}),q=played?.45:1,tone=(f0,f1,d,type,v,at=0)=>{const o=ac.createOscillator(),g=ac.createGain(),t=now+at;o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+d);g.gain.setValueAtTime(v*q,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(out);o.start(t);o.stop(t+d+.02)},
+  air=(type,hz,v,d,at=0,Q=.7)=>{const n=ac.createBufferSource(),h=ac.createGain(),f=ac.createBiquadFilter(),t=now+at;n.buffer=noise;f.type=type;f.frequency.value=hz;f.Q.value=Q;h.gain.setValueAtTime(v*q,t);h.gain.exponentialRampToValueAtTime(.001,t+d);n.connect(f).connect(h).connect(out);n.start(t,Math.random());n.stop(t+d+.05)};
   switch(k){
    case'bell':for(const at of [0,.22,.44])for(const [r,v,d] of [[1,.20,1.1],[2.4,.09,.7],[3.9,.05,.4]])tone(760*r,752*r,d,'sine',v,at);break;
    case'hit':tone(150,36,.16,'sine',.7);air('lowpass',2600,.4,.12);break;
-   case'big':tone(95,24,.55,'sine',1);air('lowpass',1800,.8,.4);tone(210,60,.12,'triangle',.4);break;
+   case'big':this.duck(.5,.3);tone(95,24,.55,'sine',1);air('lowpass',1800,.8,.4);tone(210,60,.12,'triangle',.4);break;
+   case'tap':if(!played)tone(900,700,.05,'triangle',.2);break;
+   case'finisher':this.duck(.3,.9);if(!played){tone(70,24,.9,'sine',1);air('lowpass',1500,1,.7)}break;
+   case'power':if(!played)tone(330,990,.4,'sawtooth',.1);break;
+   case'swirl':for(let i=0;i<3;i++)air('bandpass',620+i*260,.34,.30,i*.22,1.6);break;
    case'gate':tone(520,1050,.18,'sine',.2);break;
    case'warn':tone(130,190,.25,'sawtooth',.12);break;
    case'win':tone(740,1174,.5,'triangle',.25);break;

@@ -15,12 +15,17 @@ def fill(img,cov,it=12):
     d,ix=ndi.distance_transform_edt(~cov,return_indices=True);m=(d<it*2);out=img.copy();out[m]=img[ix[0][m],ix[1][m]];return out
 def shells(V,N,F,mask,length,comb,layers,col,tip,seed,P):
     """Fur shells: stacked alpha-tested layers that read as short hair or a beard."""
-    vm=mask>.35;fs=[f for f in F if all(vm[f])];ids=np.unique([i for f in fs for i in f]);mp={i:k for k,i in enumerate(ids)};t=tris(fs);t=np.vectorize(mp.get)(t)
+    o=np.array([0,-.06,1.95])
+    # faces turned away from the head's middle line (inside the lips) would stretch one hair over a wide patch
+    out=lambda f:(lambda n,r:n@r>.30*np.linalg.norm(n)*np.linalg.norm(r))(np.cross(P[f[1]]-P[f[0]],P[f[2]]-P[f[0]]),P[f].mean(0)-o)
+    fs=[f for f in F if max(mask[f])>.35 and np.mean(mask[f])>.3 and out(f)];ids=np.unique([i for f in fs for i in f]);mp={i:k for k,i in enumerate(ids)};t=tris(fs);t=np.vectorize(mp.get)(t)
     pv,pn,pu,pc,pt,src=[],[],[],[],[],[];c=np.array([0,-.06,1.95]);q=(P[ids]-c);q/=np.linalg.norm(q,axis=1,keepdims=True)
     uv=np.stack([np.arctan2(q[:,0],-q[:,1])*1.45,np.arcsin(np.clip(q[:,2],-1,1))*1.45],1)
+    # the lookup wraps at the back of the head: faces that cross it get their own copies, so no streak shows
+    cr=np.ptp(uv[t][...,0],axis=1)>3;wr=np.unique(t[cr]);wr=wr[uv[wr,0]<0];nid=np.arange(len(uv));nid[wr]=len(uv)+np.arange(len(wr));t[cr]=nid[t[cr]];uv=np.concatenate([uv,uv[wr]+[2*np.pi*1.45,0]]);ids=np.concatenate([ids,ids[wr]])
     for l in range(layers):
         k=(l+.35)/layers;ln=length[ids][:,None];pv.append(V[ids]+N[ids]*ln*k+comb[ids]*ln*k**1.6);nn=N[ids]+comb[ids]*.6*k;pn.append(nn/np.linalg.norm(nn,axis=1,keepdims=True))
-        cut=.5+.44*k**1.15;a=np.clip(.5/cut*ss(.35,.62,mask[ids]),0,1);cc=(srgb(col)**2.2*(1-k)*.55+srgb(tip)**2.2*k)
+        cut=.5+.44*k**1.15;a=np.clip(.5/cut*ss(.18,.55,mask[ids]),0,1);cc=(srgb(col)**2.2*(1-k)*.55+srgb(tip)**2.2*k)
         pu.append(uv);pc.append(np.concatenate([np.repeat(cc[None],len(ids),0)*(.8+.4*noise(P[ids],.012,seed))[:,None],a[:,None]],1));pt.append(t+l*len(ids));src.append(ids)
     return [np.concatenate(x) for x in(pv,pn,pu,pc,pt,src)]
 def around(V,z,h,n,cx=0,cy=None,lo=-np.pi,hi=np.pi):
@@ -43,7 +48,7 @@ def build(name,spec):
     body=[(f,ft) for f,ft in zip(F,FT) if max(f)<n and not all(P0[i,2]<bt-.02 and CH['leg'][i]>.5 for i in f)]
     boot=[(f,ft) for f,ft in zip(F,FT) if all(isT[f]) and all(P0[i,2]<bt+.034 for i in f)]
     eyes=[(f,ft) for f,ft in zip(F,FT) if all(isE[f])]
-    bv=np.unique([i for f,_ in boot for i in f]);top=bv[P0[bv,2]>bt-.004];V[top,2]-=(P0[top,2]-bt);
+    bv=np.unique([i for f,_ in boot for i in f]);top=bv[P0[bv,2]>bt-.004];be=np.array([sorted((f[i],f[(i+1)%len(f)])) for f,_ in boot for i in range(len(f))]);bu,bc=np.unique(be,axis=0,return_counts=True);rim=np.unique(bu[bc==1]);rim=rim[P0[rim,2]>bt-.10];top=np.setdiff1d(top,rim);V[top,2]-=(P0[top,2]-bt);V[rim,2]=np.median(V[rim,2]-P0[rim,2])+bt;
     TN=np.zeros_like(V);tn=normals(V,[f for f,_ in boot]);At=adjacency([f for f,_ in boot],len(V))
     low=ss(.16,.08,P0[:,2])
     for _ in range(3): Sx=At@V;V[bv]=V[bv]*(1-.6*low[bv,None])+Sx[bv]*.6*low[bv,None]
@@ -123,8 +128,35 @@ def build(name,spec):
         o=0;t=[]
         for x in hs: t.append(x[4]+o);o+=len(x[0])
         H=[np.concatenate([x[i] for x in hs]) for i in(0,1,2,3)]+[np.concatenate(t),np.concatenate([x[5] for x in hs])]
-    write(name,spec,V,pos,nrm,tuv,tri,src,tex,H,kind)
+    write(name,spec,V,pos,nrm,tuv,tri,src,tex,H,kind,mantle(V,spec) if spec.get('mantle') else None)
     print(name,'tris',len(tri),'hair',0 if H is None else len(H[4]),'verts',len(pos),'height',V[:n,2].max().round(2),flush=True)
+def mantle(V,spec):
+    """Entrance mantle: a shoulder cape draped over the body plus a long cloak hanging behind it."""
+    n=13380;b=V[:n];tree=cKDTree(b[:,:2]);yc=-.005;P=[];U=[];S=[];T=[];off=0;JV=joints(V);zn=JV[BONES.index('neck_01')][2];hw=JV[BONES.index('upperarm_l')][0]/.232
+    def sheet(X,Uv,src):
+        nonlocal off
+        a,c=X.shape[:2];i=np.arange(a*c).reshape(a,c);q=np.stack([i[:-1,:-1],i[1:,:-1],i[1:,1:],i[:-1,1:]],-1).reshape(-1,4);P.append(X.reshape(-1,3));U.append(Uv.reshape(-1,2));S.append(src);T.append(np.concatenate([q[:,[0,1,2]],q[:,[0,2,3]]])+off);off+=a*c
+    na,nr=72,14;th=np.linspace(-2.62,2.62,na);r=np.linspace(0,1,nr) # angle from straight back; the gap is at the chest
+    ex=lambda t:hw*np.hypot(.365*np.sin(t),np.where(np.cos(t)>0,.205,.150)*np.cos(t))
+    A,Rr=np.meshgrid(th,r,indexing='ij');rho=.085*hw+(ex(A)-.085*hw)*Rr;x=rho*np.sin(A);y=yc+rho*np.cos(A);z=np.zeros_like(x);body=b[:,2]<zn+.02
+    tb=cKDTree(b[body][:,:2]);bz=b[body][:,2]
+    for i in np.ndindex(x.shape):
+        k=tb.query_ball_point([x[i],y[i]],.030);z[i]=bz[k].max() if k else np.nan
+    for i in range(na):
+        c=z[i];ok=~np.isnan(c);z[i]=np.interp(r,r[ok],c[ok]) if ok.any() else zn-.1
+    floor=zn-.035-.21*hw*Rr**1.7*np.where(np.cos(A)>0,1,.8);z=np.maximum(z,floor);raw=z;z=np.maximum(ndi.gaussian_filter(z,(2.2,1.3)),raw-.006);z=np.minimum(z,zn+.01);z=ndi.gaussian_filter(z,(1.2,.8))+.036-.030*Rr**3;w=1+.02*np.sin(A*11)*Rr;x*=w;y=yc+(y-yc)*w
+    X=np.stack([x,y,z],-1);near=cKDTree(b[body]);ids=np.nonzero(body)[0][near.query(X.reshape(-1,3))[1]];sheet(X,np.stack([(A+2.62)/5.24,1-Rr*.333],-1),WT[ids])
+    nh,nv=64,30;t2=np.linspace(-1.75,1.75,nh);v=np.linspace(0,1,nv);A,Vv=np.meshgrid(t2,v,indexing='ij');top=zn-.095;zz=top*(1-Vv)+.05*Vv;torso=b[CH['arm'][:n]<.2]
+    prof=np.interp(zz,np.linspace(0,top,24),[np.max(torso[np.abs(torso[:,2]-q)<.05][:,1],initial=.10) for q in np.linspace(0,top,24)]);prof=np.maximum(prof,.13);back=np.maximum(prof+.045,.17+.27*Vv);sidew=.27+.17*Vv
+    fold=.026*np.sin(A*8.5+.6)*ss(.05,.7,Vv)+.012*np.sin(A*19)*ss(.2,1,Vv);sx=(sidew+fold)*np.sin(A);sy=.0+(back+fold)*np.cos(A)*np.where(np.cos(A)>0,1,.35);X=np.stack([sx,sy,zz],-1)
+    wt=np.zeros((nh*nv,len(BONES)),np.float32);ix=lambda q:BONES.index(q);zf=zz.ravel()/top;k=ss(.55,.95,zf);wt[:,ix('spine_03')]=k;wt[:,ix('spine_01')]=(1-k)*ss(.30,.7,zf);low=1-wt.sum(1);side=ss(-.12,.12,sx.ravel());leg=.30*low*ss(.55,.1,zf);wt[:,ix('pelvis')]=low-leg;wt[:,ix('thigh_l')]=leg*side;wt[:,ix('thigh_r')]=leg*(1-side)
+    sheet(X,np.stack([(A+1.75)/3.5,.60*(1-Vv)],-1),wt)
+    P,U,S,T=[np.concatenate(q) for q in(P,U,S,T)];c=np.cross(P[T[:,1]]-P[T[:,0]],P[T[:,2]]-P[T[:,0]]);N=np.zeros_like(P)
+    for k in range(3):np.add.at(N,T[:,k],c)
+    N/=np.maximum(1e-9,np.linalg.norm(N,axis=1,keepdims=True));out=P-np.array([0,yc,1.2])
+    if (N*out).sum()<0: N=-N;T=T[:,::-1]
+    col,ro,me=spec['mantle'](None);im=lambda a:Image.fromarray((np.clip(a,0,1)*255+.5).astype(np.uint8))
+    return P,N,U,T,S,im(col),im(np.stack([np.ones_like(ro),ro,me],-1))
 def hairtex(res=256):
     r=np.random.default_rng(3);a=np.zeros((res,res));Y,X=np.mgrid[:res,:res]
     n=900;pts=r.random((n,2))*res;t=cKDTree(np.concatenate([pts+[i*res,j*res] for i in(-1,0,1) for j in(-1,0,1)]));d,_=t.query(np.stack([Y.ravel(),X.ravel()],1));a=(1-np.clip(d/6.4,0,1)).reshape(res,res)**.55
@@ -146,7 +178,7 @@ class GLB:
         s.j['buffers']=[dict(byteLength=len(s.b))];s.j={k:v for k,v in s.j.items() if v!=[]};j=json.dumps(s.j,separators=(',',':')).encode();j+=b' '*(-len(j)%4)
         open(path,'wb').write(struct.pack('<III',0x46546C67,2,28+len(j)+len(s.b))+struct.pack('<II',len(j),0x4E4F534A)+j+struct.pack('<II',len(s.b),0x004E4942)+bytes(s.b))
 YUP=np.array([[1,0,0],[0,0,1],[0,-1,0]],np.float32) # z-up facing -y -> y-up facing +z
-def write(name,spec,V,pos,nrm,uv,tri,src,tex,H,kind):
+def write(name,spec,V,pos,nrm,uv,tri,src,tex,H,kind,M=None):
     g=GLB();J=joints(V)@YUP.T;f=lambda a:np.ascontiguousarray(a,np.float32)
     for i,b in enumerate(BONES): g.j['nodes'].append(dict(name=b,translation=(J[i]-(J[PAR[i]] if PAR[i]>=0 else 0)).tolist()))
     for i in range(len(BONES)):
@@ -154,7 +186,7 @@ def write(name,spec,V,pos,nrm,uv,tri,src,tex,H,kind):
         if c:g.j['nodes'][i]['children']=c
     ib=np.repeat(np.eye(4,dtype=np.float32)[None],len(BONES),0);ib[:,3,:3]=-J;g.j['skins']=[dict(joints=list(range(len(BONES))),inverseBindMatrices=g.acc(f(ib.reshape(-1,16)),'MAT4'),skeleton=0)]
     def skin(src):
-        w=WT[src];o=np.argsort(-w,1)[:,:4];v=np.take_along_axis(w,o,1);v/=v.sum(1,keepdims=True);v=np.round(v*255);v[:,0]+=255-v.sum(1);return o.astype(np.uint8),v.astype(np.uint8)
+        w=WT[src] if src.ndim==1 else src;o=np.argsort(-w,1)[:,:4];v=np.take_along_axis(w,o,1);v/=v.sum(1,keepdims=True);v=np.round(v*255);v[:,0]+=255-v.sum(1);return o.astype(np.uint8),v.astype(np.uint8)
     def prim(P,Nn,U,T,s,mat,C=None):
         j,w=skin(s);a=dict(POSITION=g.acc(f(P@YUP.T),'VEC3',34962),NORMAL=g.acc(f(Nn@YUP.T),'VEC3',34962),TEXCOORD_0=g.acc(f(np.stack([U[:,0],1-U[:,1]],1)),'VEC2',34962),JOINTS_0=g.acc(j,'VEC4',34962),WEIGHTS_0=g.acc(w,'VEC4',34962,True))
         if C is not None:a['COLOR_0']=g.acc(f(C),'VEC4',34962)
@@ -163,7 +195,9 @@ def write(name,spec,V,pos,nrm,uv,tri,src,tex,H,kind):
     g.j['materials']=[dict(name=name,pbrMetallicRoughness=dict(baseColorTexture=dict(index=c),metallicRoughnessTexture=dict(index=o)),occlusionTexture=dict(index=o),normalTexture=dict(index=m))];bl=(kind[tri[:,0]]==3);P=[prim(pos,nrm,uv,tri[~bl],src,0)]
     if bl.any():
         u,inv=np.unique(tri[bl],return_inverse=True);g.j['materials'].append(dict(g.j['materials'][0],name='belt'));P.append(prim(pos[u],nrm[u],uv[u],inv.reshape(-1,3),src[u],1))
+    if M is not None:
+        c,o=g.tex(M[5]),g.tex(M[6]);g.j['materials'].append(dict(name='mantle',doubleSided=True,pbrMetallicRoughness=dict(baseColorTexture=dict(index=c),metallicRoughnessTexture=dict(index=o))));P.append(prim(M[0],M[1],M[2],M[3],M[4],len(g.j['materials'])-1))
     if H is not None:
-        h=g.tex(hairtex(),'PNG');g.j['materials'].append(dict(name='hair',alphaMode='MASK',alphaCutoff=.5,doubleSided=True,pbrMetallicRoughness=dict(baseColorTexture=dict(index=h),metallicFactor=0,roughnessFactor=.55)));P.append(prim(H[0],H[1],H[2],H[4],H[5],len(g.j['materials'])-1,H[3]))
+        h=g.tex(hairtex(),'PNG');g.j['materials'].append(dict(name='hair',alphaMode='MASK',alphaCutoff=.5,pbrMetallicRoughness=dict(baseColorTexture=dict(index=h),metallicFactor=0,roughnessFactor=.55)));P.append(prim(H[0],H[1],H[2],H[4],H[5],len(g.j['materials'])-1,H[3]))
     g.j['meshes']=[dict(name=name,primitives=P)];g.j['nodes'].append(dict(name='mesh',mesh=0,skin=0));g.j['scenes'][0]['nodes']=[0,len(BONES)];g.save(f'out/{name}.glb')
     json.dump(dict(joints={b:J[i].tolist() for i,b in enumerate(BONES)},parent=PAR),open(f'out/{name}.json','w'))

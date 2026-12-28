@@ -4,7 +4,8 @@ import base64
 import sys
 
 ROOT = Path(__file__).resolve().parent
-ASSETS = ('vex.glb', 'volt.glb', 'gold.glb', 'king.glb', 'jack.glb', 'titan.glb', 'phantom.glb', 'redc.glb', 'steel.glb', 'crowd.webp', 'voice.mp3')
+ASSETS = ('vex.glb', 'volt.glb', 'gold.glb', 'king.glb', 'jack.glb', 'titan.glb', 'phantom.glb', 'redc.glb', 'steel.glb', 'crowd.webp', 'voice.mp3',
+          *(f'audio/{n}.mp3' for n in ('main', 'vex', 'volt', 'gold', 'king', 'jack', 'titan', 'phantom', 'crowd', 'sfx')))
 html = (ROOT / 'index.html').read_text()
 
 

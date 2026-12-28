@@ -11,9 +11,10 @@ Special matches (tag team, steel cage, battle royal) pay credits and never chang
 - `src/ramp.js`: the ramp run, laid out afresh each time: gates (good, trap and shuffling), obstacles, and rival packs. `packSize` sets how many rivals come, `CHARGE` in `main.js` the timing window, and `START`/`END` in `arena.js` the length.
 - `src/arena.js`: the venue, ring, crowd and gates. `VENUES` sets the three arena tiers.
 - `src/rig.js`, `src/moves.js`, `src/finisher.js`: IK poses, hand-authored moves and the three finishers (`FINS`, one per leader, each with its own path, poses and cameras).
+- `src/bossfin.js`: the four boss finishers (`BOSSFIN`) and each wrestler's effect colour (`STYLE`). One plays only when a boss's signature attack has connected (the King: every second slam); the warning, dodge, counter and damage stay those of the attack.
 - `src/grabs.js`: the grapple throws. `src/props.js`: walkout stage, cage, steel chair and danger zones.
-- `src/sound.js`: entrance themes, crowd and effects. `src/voice.js` indexes the lines in `assets/voice.mp3`; `tools/voices.py` makes both.
-- `assets/`: wrestlers, crowd and voices. See `CHARACTERS.md`.
+- `src/sound.js`: music, crowd and effects, with separate volumes for music, crowd, impacts, announcer and menu. `src/tracks.js` holds the loop points and effect cues for `assets/audio`, made by `tools/audio.sh` from the design pack's WAV files. The note patterns in `sound.js` play only if a track cannot be read. `src/voice.js` indexes the lines in `assets/voice.mp3`; `tools/voices.py` makes both.
+- `assets/`: wrestlers, crowd, music and voices. See `CHARACTERS.md`.
 - `npm ci && npm run build` rebuilds `bundle.js` after changing `src/`. Commit both: the workflow fails if they differ.
 - `python3 build.py` writes `dist/index.html`, the single offline page. Add `?fps=1` to see the frame rate, `?view=duo` or `?view=single` to force a layout.
 - Progress is kept in the browser's localStorage under the same key as earlier builds.
