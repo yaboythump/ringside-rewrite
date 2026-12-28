@@ -3,12 +3,16 @@
 An arcade wrestling game, formerly Ramp of the Dead (folder, bundle ID and workflow keep the old name).
 Lead a faction down the entrance ramp, grow it through gates, clear rival factions, then fight the
 boss in the ring. Ten matches; the tenth is the championship.
+Special matches (tag team, steel cage, battle royal) pay credits and never change the career.
 
-- Controls: drag to steer, or tap a spot. Keyboard: arrows or A/D steer, X strikes (tap or hold the button on a phone), Space is the finisher, Escape pauses.
+- Controls: drag to steer, or tap a spot. Keyboard: arrows or A/D steer, X strikes (tap or hold the button on a phone), C is the middle button (grapple, counter, jump, pin, hold or throw out, whichever fits), T tags, Space is the finisher, Escape pauses.
 - `src/main.js`: the game, career, cameras and menus. Combat tuning is `RAMP`, `STRIKE` and `AUTO`; the level layout is in `setup()`.
+  A boss at 35% health or less can be pinned while down (`PINNABLE`). The counter window is `COUNTER` seconds. Boss attacks are in `ATK` and `SIG`, match types in `TYPES`.
 - `src/arena.js`: the venue, ring, crowd and gates. `VENUES` sets the three arena tiers.
 - `src/rig.js`, `src/moves.js`, `src/finisher.js`: IK poses, hand-authored moves and the three finishers (`FINS`, one per leader, each with its own path, poses and cameras).
-- `assets/`: wrestlers and crowd. See `CHARACTERS.md`.
+- `src/grabs.js`: the grapple throws. `src/props.js`: walkout stage, cage, steel chair and danger zones.
+- `src/sound.js`: entrance themes, crowd and effects. `src/voice.js` indexes the lines in `assets/voice.mp3`; `tools/voices.py` makes both.
+- `assets/`: wrestlers, crowd and voices. See `CHARACTERS.md`.
 - `npm ci && npm run build` rebuilds `bundle.js` after changing `src/`. Commit both: the workflow fails if they differ.
 - `python3 build.py` writes `dist/index.html`, the single offline page. Add `?fps=1` to see the frame rate, `?view=duo` or `?view=single` to force a layout.
 - Progress is kept in the browser's localStorage under the same key as earlier builds.

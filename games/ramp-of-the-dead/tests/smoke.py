@@ -24,8 +24,11 @@ RAMP = """() => {const G=ringsideRamp;let wasEntrance=false;for(let i=0;i<1800&&
  if(s.bossHP!==s.bossMax||s.ringTime!==0)throw Error('boss activated before ring');
  if(s.phase==='ramp'){const gate=s.gates.find(g=>!g.done);if(gate)G.steer(gate.index%2===0?-2:2)}
  G.step(1/60)}return {state:G.state,wasEntrance}}"""
-BOSS = """() => {const G=ringsideRamp;let slams=0,last=0;for(let i=0;i<9000&&['ring','finish'].includes(G.state.phase);i++){
- const s=G.state;G.steer(s.warning>0?(s.warningX>0?-3.4:3.4):0);if(s.warning>last)slams++;last=s.warning;if(s.phase==='ring'&&i%24===0)G.strike();G.finisher();G.step(1/60)}return {...G.state,slams}}"""
+# An ordinary player: strikes steadily, dodges, uses the third button when it offers a pin or a throw-out, tags when hurt.
+BOSS = """() => {const G=ringsideRamp;let slams=0,last=0,pins=0,held=false;for(let i=0;i<14000&&['ring','finish'].includes(G.state.phase);i++){
+ const s=G.state;G.steer(s.warning>0?(s.warningX>0?-3.4:3.4):s.royal?Math.sin(i/90)*2.2:0);if(s.warning>last)slams++;last=s.warning;if(s.phase==='ring'){if(i%24===0)G.strike();
+ if(s.button==='PIN!'||s.button==='THROW OUT'){if(i%12===0)G.action()}else if(s.button==='HOLD!'){if(!held)pins++;if(i%10===0)G.action()}else if(i%50===0&&s.warning<=0)G.action();held=!!s.pin;
+ if(s.type==='tag'&&s.factionHP<s.ringMaxHP*.4&&s.benchHP>s.factionHP)G.tag()}G.finisher();G.step(1/60)}return {...G.state,slams,pins}}"""
 
 # Stand still, never attack or dodge: the boss must be able to win.
 IDLE = """() => {const G=ringsideRamp;for(let i=0;i<9000&&['ring','finish'].includes(G.state.phase);i++){G.steer(G.state.warning>0?G.state.warningX:0);G.step(1/60)}return G.state}"""
@@ -45,7 +48,18 @@ def ready(page):
 
 def play(page, button='#go'):
     page.locator(button).click()
-    page.wait_for_function("ringsideRamp.state.phase==='ramp'", timeout=60000)
+    skip(page)
+
+
+def skip(page):
+    """Tap through both walkouts, as a player would."""
+    page.wait_for_function("['walkout','ramp','entrance'].includes(ringsideRamp.state.phase)", timeout=60000)
+    for _ in range(2):
+        if page.evaluate('ringsideRamp.state.phase') == 'walkout':
+            page.evaluate('for(let i=0;i<30;i++)ringsideRamp.step(1/60)')
+            size = page.viewport_size
+            page.mouse.click(size['width'] / 2, size['height'] * .3)
+    assert page.evaluate("['ramp','entrance'].includes(ringsideRamp.state.phase)")
 
 
 def to_menu(page):
@@ -278,6 +292,117 @@ def all_controls(browser, url):
     print('controls: PASS (five screen shapes)')
 
 
+def specials(browser, url):
+    """Every special match can be won and lost, pays credits, and leaves the career record alone."""
+    context = browser.new_context(viewport={'width': 393, 'height': 852})
+    page = context.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.goto(url)
+    ready(page)
+    for kind in ('tag', 'cage', 'royal'):
+        page.locator('#showspecial').click()
+        before = page.evaluate('ringsideRamp.state.save')
+        page.locator(f'[data-match="{kind}"]').click()
+        skip(page)
+        page.evaluate(RAMP)
+        assert page.evaluate('ringsideRamp.state.type') == kind
+        if kind == 'royal':
+            assert page.evaluate('ringsideRamp.state.rivalsLeft') >= 8
+        assert page.locator('#tag').is_visible() == (kind == 'tag') or page.evaluate('RR.draw()') is None and page.locator('#tag').is_visible() == (kind == 'tag')
+        won = page.evaluate(BOSS)
+        assert won['phase'] == 'win', won
+        assert won['save']['wins'] == before['wins'] and won['save'][kind] == before[kind] + 1 and won['save']['credits'] > before['credits'], won
+        print(f"  {kind}: won in {won['ringTime']:.0f}s, health left {won['factionHP']:.0f}/{won['ringMaxHP']:.0f}, pins {won['pins']}", flush=True)
+        play(page, '#again')
+        page.evaluate(RAMP)
+        lost = page.evaluate(IDLE)
+        assert lost['phase'] == 'lose' and lost['save'][kind] == before[kind] + 1, lost
+        print(f"  {kind}: standing still loses in {lost['ringTime']:.0f}s", flush=True)
+        page.locator('#home').click()
+        page.wait_for_function("ringsideRamp.state.phase==='menu' && ringsideRamp.state.bossModel==='jack'", timeout=60000)
+    assert not errors, errors
+    print('specials: PASS')
+    context.close()
+
+
+def signatures(browser, url):
+    """Each boss uses their own attack; it hurts if ignored, can be dodged, and can be countered inside the window only."""
+    seen = {}
+    for wins, attack in ((0, 'chair'), (1, 'quake'), (2, 'vanish')):
+        for plan in ('stand', 'dodge', 'counter', 'early'):
+            context = browser.new_context(viewport={'width': 393, 'height': 852})
+            page = context.new_page()
+            page.add_init_script("localStorage.setItem('%s',JSON.stringify({wins:%d}))" % (KEY, wins))
+            page.goto(url)
+            ready(page)
+            play(page)
+            page.evaluate(RAMP)
+            seen[attack, plan] = page.evaluate("""plan=>{const R=ringsideRamp;let i=0;while(R.state.warnKind!==%s&&i++<2400){R.steer(R.state.warning>0?(R.state.warningX>0?-3.4:3.4):0);R.step(1/60)}
+                RR.G.nextJab=1e9;RR.G.jabAt=0;const s=R.state,hp=s.factionHP,meter=s.meter;let pressed=false,ok=null;i=0;while(R.state.warning>0&&i++<400){const q=R.state;R.steer(plan==='dodge'?(q.warningX>0?-3.4:3.4):q.warningX);
+                if(!pressed&&(plan==='counter'&&q.warning<.36||plan==='early'&&q.warning<.6)){pressed=true;ok=R.action()}R.step(1/60)}for(let k=0;k<8;k++)R.step(1/60);
+                const e=R.state;return {kind:s.warnKind,lost:hp-e.factionHP,down:e.bossDown>0,ok,gain:e.meter-meter}}""" % json.dumps(attack), plan)
+            context.close()
+        got = {plan: seen[attack, plan] for plan in ('stand', 'dodge', 'counter', 'early')}
+        assert all(g['kind'] == attack for g in got.values()), got
+        assert got['stand']['lost'] > 10 and got['early']['ok'] is False and got['early']['lost'] > 10, got
+        assert got['dodge']['lost'] == 0 and got['counter']['ok'] and got['counter']['lost'] == 0, got
+        assert got['counter']['down'] == (attack != 'quake'), got  # the ring shaker is jumped, not reversed
+    print('signatures: PASS', ', '.join(sorted({k[0] for k in seen})))
+
+
+def rules(browser, url):
+    """Pins: a beaten boss stays down for three, a fresher one kicks out unless held, and the champion rallies once."""
+    context = browser.new_context(viewport={'width': 393, 'height': 852})
+    page = context.new_page()
+    page.add_init_script("localStorage.setItem('%s',JSON.stringify({wins:9}))" % KEY)
+    page.goto(url)
+    ready(page)
+    play(page)
+    page.evaluate(RAMP)
+    out = page.evaluate("""()=>{const R=ringsideRamp,G=RR.G,run=(n,f)=>{for(let i=0;i<n&&!f?.();i++)R.step(1/60)};G.nextSlam=G.nextJab=1e9;run(30);const o={};
+        o.standing=R.state.button;G.bossHP=G.bossMax*.9;G.bossDown=1;o.fresh=R.state.button;run(200,()=>G.bossDown<=0);run(120);
+        G.bossHP=G.bossMax*.30;G.bossDown=1;o.weak=R.state.button;o.pin=R.action();run(400,()=>!R.state.pin);o.kicked=R.state.phase;o.again=R.action();
+        run(600,()=>G.wind>0);o.rally=R.state.winded;const low=R.state.bossHP;run(150);o.healed=R.state.bossHP>low+G.bossMax*.15;
+        run(200);G.bossHP=0;G.bossDown=1;R.action();run(60);o.count=R.state.pin&&R.state.pin.hold;run(200,()=>R.state.phase!=='ring');o.end=R.state.phase;o.wins=R.state.save.wins;return o}""")
+    assert out['standing'] == 'GRAPPLE' and out['fresh'] == 'GRAPPLE' and out['weak'] == 'PIN!' and out['pin'], out
+    assert out['kicked'] == 'ring' and out['again'] is False and out['rally'] and out['healed'] and out['count'] == 1 and out['end'] == 'finish' and out['wins'] == 10, out
+    print('rules: PASS (kick-out, second wind, three count)')
+    context.close()
+
+
+def walkouts(browser, url):
+    """Every wrestler gets a walkout with their own name and music, it ends on its own, and the live mix never clips."""
+    context = browser.new_context(viewport={'width': 393, 'height': 852})
+    page = context.new_page()
+    problems = []
+    page.on('pageerror', lambda e: problems.append(str(e)))
+    page.on('console', lambda m: problems.append(m.text) if 'voices unavailable' in m.text or m.text.startswith('theme') else None)
+    page.add_init_script("""const join=AudioNode.prototype.connect;AudioNode.prototype.connect=function(d,...r){if(d instanceof AudioDestinationNode&&!(d.context instanceof OfflineAudioContext)&&!window.tap){window.tap=d.context.createAnalyser();tap.fftSize=32768;join.call(this,tap)}return join.call(this,d,...r)}""")
+    seen, loudest = {}, 0
+    page.goto(url)
+    for wins, leader in ((0, 0), (1, 1), (2, 2), (9, 0)):
+        page.evaluate("([k,v])=>localStorage.setItem(k,JSON.stringify(v))", [KEY, {'wins': wins, 'leader': leader}])
+        page.reload()
+        ready(page)
+        page.locator('#go').click()
+        page.wait_for_function("ringsideRamp.state.phase==='walkout'", timeout=60000)
+        page.wait_for_function("RR.sound.state==='running'")
+        for _ in range(2):
+            name = page.locator('#cname').inner_text()
+            assert page.locator('#card').is_visible() and not page.locator('#act').is_visible()
+            seen[name] = page.evaluate("""async()=>{await new Promise(r=>setTimeout(r,2600));const d=new Float32Array(32768);tap.getFloatTimeDomainData(d);return [Math.max(...d.map(Math.abs)),Math.sqrt(d.reduce((a,v)=>a+v*v,0)/d.length)]}""")
+            loudest = max(loudest, seen[name][0])
+            page.evaluate("name=>{for(let i=0;i<900&&RR.G.phase==='walkout'&&document.querySelector('#cname').textContent.toUpperCase()===name.toUpperCase();i++)ringsideRamp.step(1/60)}", name)
+        assert page.evaluate('ringsideRamp.state.phase') == 'ramp', 'the walkouts must end on their own'
+    assert len(seen) == 7, seen
+    assert all(level[1] > .02 for level in seen.values()), ('silent walkout', seen)
+    assert loudest < 1, ('clipping', seen)
+    assert not problems, problems
+    print('walkouts: PASS', ', '.join(seen), f'(peak {loudest:.2f})')
+    context.close()
+
+
 def finishers(browser, url):
     """Each leader has their own finisher: it must run start to end, land once, and hand control back."""
     lengths = []
@@ -308,7 +433,7 @@ CHECKS = {
     'single': lambda b, u: journey(b, u, 'single', {'width': 393, 'height': 852}, False),
     'duo': lambda b, u: journey(b, u, 'duo', {'width': 626, 'height': 890}, False),
     'native': lambda b, u: journey(b, u, 'native-career', {'width': 626, 'height': 890}, True),
-    'controls': all_controls, 'movement': movement, 'defeat': defeat, 'power': power_route, 'render': render, 'finishers': finishers, 'career': career,
+    'controls': all_controls, 'movement': movement, 'defeat': defeat, 'power': power_route, 'render': render, 'finishers': finishers, 'specials': specials, 'signatures': signatures, 'rules': rules, 'walkouts': walkouts, 'career': career,
 }
 
 if __name__ == '__main__':
