@@ -36,3 +36,8 @@ Run it by hand with `inspect_latest` on to read Apple's status for the newest bu
 Each upload is then given to the internal tester group; `distribute_latest` does that for a build already uploaded.
 
 Check locally: `python3 games/ramp-of-the-dead/tests/smoke.py` (needs Python Playwright). Name checks to run only those, for example `smoke.py career`.
+
+### Broadcast commentary and effects
+The offline game includes 20 original ElevenLabs lines by Tasha (play-by-play) and Malik (color), plus 12 newly generated ring and arena effects. The commentary responds to real gameplay transitions, gates, charges, counters, dodges, signature moves, pin attempts, and results; critical events take priority and repeated calls are throttled. Announcer counts retain priority. The existing voice volume and mute controls also control commentary, while effects use the existing impact and menu buses. The seven entrance tracks, ring announcer and crowd beds remain unchanged.
+
+The packed audio cue sheets are in `src/commentary.js`; provider, dialogue and effect prompts are recorded in `assets/audio/elevenlabs_manifest.json`. Both sprites are bundled into the offline HTML by `build.py`. No credentials or network speech synthesis are used on the phone.

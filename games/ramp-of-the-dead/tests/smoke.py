@@ -523,6 +523,7 @@ def settings(browser, url):
     assert save['volMusic'] == .8 and save['volSfx'] == 1 and save['haptics'] is True, save
     page.locator('#showsettings').click()
     page.wait_for_function("RR.sound.state==='running'&&RR.sound.playing?.name==='main'&&RR.sound.playing.recorded", timeout=60000)
+    page.wait_for_function("RR.sound.commentaryReady&&RR.sound.effectsReady", timeout=60000)
     for key, value in (('volMusic', 35), ('volCrowd', 0), ('volVoice', 50)):
         page.locator(f'[data-vol={key}]').evaluate("(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}", value)
     page.locator('[data-set=haptics]').click()
@@ -547,6 +548,8 @@ def settings(browser, url):
     page.wait_for_function("RR.sound.playing?.name==='titan'&&RR.sound.playing.recorded", timeout=60000)
     skip(page)
     page.wait_for_function("RR.sound.playing?.name==='gold'")
+    page.wait_for_function("RR.sound.commentaryHistory.includes('start')&&RR.sound.commentaryHistory.includes('start_reply')")
+    assert page.evaluate("RR.sound.comment('start')") is False  # suppress repeating the same call
     page.evaluate(RAMP)
     page.wait_for_function("RR.sound.playing?.name==='main'")
     assert page.evaluate('RR.sound.cached.length') <= 3
