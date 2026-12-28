@@ -75,9 +75,16 @@ jobs:
           xcrun simctl bootstatus "$dev" -b
           xcrun simctl install "$dev" "$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator/GraveTycoon.app"
           mkdir -p "$RUNNER_TEMP/shots"
+          shoot() {
+            # A foldable has two displays and simctl insists on being told which one.
+            xcrun simctl io "$dev" screenshot "$RUNNER_TEMP/shots/$1.png" && return
+            for display in 1 3; do
+              xcrun simctl io "$dev" screenshot --display="$display" "$RUNNER_TEMP/shots/$1-$display.png" || true
+            done
+          }
           xcrun simctl launch "$dev" "$GT_BUNDLE"
           sleep 25
-          xcrun simctl io "$dev" screenshot "$RUNNER_TEMP/shots/launch.png"
+          shoot launch
           data="$(xcrun simctl get_app_container "$dev" "$GT_BUNDLE" data)"
           grep -q gmt_save "$data/Library/Application Support/GraveTycoon/game-saves.json"
           # Pretend the player hired Kevin and left for two hours, then reopen.
@@ -94,7 +101,7 @@ jobs:
           PY
           xcrun simctl launch "$dev" "$GT_BUNDLE"
           sleep 15
-          xcrun simctl io "$dev" screenshot "$RUNNER_TEMP/shots/welcome-back.png"
+          shoot welcome-back
           python3 - "$data/Library/Application Support/GraveTycoon/game-saves.json" <<'PY'
           import json, sys
           game = json.loads(json.load(open(sys.argv[1]))["gmt_save"])
