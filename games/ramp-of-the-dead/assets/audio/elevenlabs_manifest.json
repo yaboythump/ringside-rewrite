@@ -1,0 +1,136 @@
+{
+  "lines": {
+    "start": [
+      "tasha",
+      "Here we go! The road to glory starts right now!"
+    ],
+    "start_reply": [
+      "malik",
+      "You better come ready. This crowd came to see a fight!"
+    ],
+    "recruit": [
+      "tasha",
+      "More backup! That faction is growing."
+    ],
+    "power": [
+      "malik",
+      "That is a serious power boost!"
+    ],
+    "trap": [
+      "malik",
+      "Oh no! That gate is a costly mistake."
+    ],
+    "charge": [
+      "tasha",
+      "Perfect timing! They powered straight through!"
+    ],
+    "ring": [
+      "tasha",
+      "The bell rings, and we are underway!"
+    ],
+    "ring_reply": [
+      "malik",
+      "Now this is where it gets real!"
+    ],
+    "counter": [
+      "tasha",
+      "What a reversal! Beautiful timing!"
+    ],
+    "dodge": [
+      "malik",
+      "That was close! Get out of the way!"
+    ],
+    "big_hit": [
+      "malik",
+      "Oh! You could feel that one up here!"
+    ],
+    "finisher": [
+      "tasha",
+      "Here it comes! The signature finisher!"
+    ],
+    "finisher_hit": [
+      "malik",
+      "Oh my goodness! That shook the whole ring!"
+    ],
+    "boss_finisher": [
+      "tasha",
+      "The boss has connected with a devastating signature move!"
+    ],
+    "pin": [
+      "tasha",
+      "The cover! Can they keep those shoulders down?"
+    ],
+    "kickout": [
+      "malik",
+      "Not yet! They still have fight left!"
+    ],
+    "win": [
+      "tasha",
+      "It is over! What a victory!"
+    ],
+    "win_reply": [
+      "malik",
+      "Now that is how you make a statement!"
+    ],
+    "loss": [
+      "tasha",
+      "That is a tough loss. The road to glory is not over."
+    ],
+    "title": [
+      "malik",
+      "A new champion! This arena is coming unglued!"
+    ]
+  },
+  "effects": {
+    "punch": [
+      "Punch impact in a professional wrestling ring, crisp glove-less body strike, short heavy thud and cloth snap, isolated sound effect, no voices or music",
+      0.8
+    ],
+    "slam": [
+      "Powerful theatrical professional wrestling body slam on padded canvas, deep mat boom, brief rattling ropes, dry isolated sound effect, no voices or music",
+      1.5
+    ],
+    "bell": [
+      "Professional wrestling ring bell, three sharp metal clangs close together, realistic decaying resonance, isolated, no crowd or music",
+      1.2
+    ],
+    "power": [
+      "Arcade game energy power up, quick ascending electric surge and bright impact, isolated no music or voices",
+      1.1
+    ],
+    "finisher": [
+      "Cinematic wrestling signature move impact, heavy bass thump and padded canvas crash, fast dramatic air sweep, isolated sound effect, no music or voices",
+      1.6
+    ],
+    "menu": [
+      "Short clean metallic game menu click, premium tactile impact, isolated",
+      0.5
+    ],
+    "victory": [
+      "Very brief triumphant crowd roar and arena impact swell, no intelligible speech, no music",
+      1.6
+    ],
+    "chair": [
+      "Steel folding chair clang, sharp resonant metallic impact on padded wrestling mat, isolated no music or voices",
+      1.1
+    ],
+    "cage": [
+      "Large steel wrestling cage rattles and lands with heavy metallic chain vibration, isolated no music or voices",
+      1.4
+    ],
+    "whoosh": [
+      "Fast swinging arm air whoosh, crisp close perspective, isolated no voices or music",
+      0.6
+    ],
+    "pyro": [
+      "Short burst of arena entrance stage pyrotechnics, crackling explosive effect with trailing hiss, no voices or music",
+      1.4
+    ],
+    "counter": [
+      "Sharp arcade fighting game successful counter impact with a fast bright metallic confirmation chime, no music or voices",
+      0.8
+    ]
+  },
+  "provider": "ElevenLabs",
+  "voice_model": "eleven_v3"
+}
