@@ -53,6 +53,21 @@ body:not([data-phase=ring]):not([data-phase=entrance]):not([data-phase=ramp]) #a
 #next{display:grid;grid-template-columns:104px 1fr;gap:14px;align-items:center;padding:8px;border-radius:12px}#next img{width:104px;height:104px;border-radius:8px;background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--c) 60%,#000),#0b0c10);box-shadow:0 0 0 1.5px var(--c)}#next span{font-size:28px;line-height:1.1;display:block;width:fit-content}
 #settings{display:grid;gap:18px}#settings label{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font:600 16px system-ui,sans-serif}#settings output{color:#e8bf60}#settings input{grid-column:1/-1;width:100%;height:44px;margin:0;accent-color:#c8102e;touch-action:none}#settings button{display:flex;justify-content:space-between;align-items:center;height:56px;padding:0 18px;font:600 17px system-ui,sans-serif}#settings b{color:#e8bf60}
 body.turn #menu{visibility:hidden}#panel.see{z-index:9}#showsettings svg{width:20px;height:20px;display:block}#mtop button{flex:none}#mtop{flex-wrap:nowrap}@media(max-width:350px){#mtop button{padding:0 8px;font-size:12px}#mtop{gap:6px}}
+
+/* Premium broadcast surfaces — preserve the live arena behind controls. */
+#menu{background:linear-gradient(180deg,#03040ac9 0%,#05060b18 28%,transparent 55%,#05060bc9 83%,#03040af5 100%)}
+#logo{font-size:clamp(48px,13.3vw,104px);letter-spacing:-.025em;filter:drop-shadow(0 8px 10px #0009)}
+.foot{gap:13px}.go{width:min(100%,620px);height:clamp(68px,10.5vh,100px);font-size:clamp(29px,6vw,49px);border-radius:18px;background:linear-gradient(180deg,#ffaaa0 0%,#f62b42 23%,#c80825 62%,#650713 100%);box-shadow:0 0 0 2px #f6d6d4,0 0 0 5px #24060b,inset 0 2px 1px #fff9,inset 0 -8px 16px #0005,0 9px 24px #000b}
+#nav{width:min(100%,620px);gap:13px}#nav button{height:clamp(48px,7.2vh,72px);font-size:clamp(18px,4.1vw,28px)}
+.mt{font-size:clamp(25px,5.5vw,43px)}#summary{font-size:clamp(13px,2.9vw,18px)}
+.plate{background-image:linear-gradient(170deg,#303440f5,#151822f5 38%,#090a10f5 70%,#1b1f28f5);box-shadow:0 0 0 1.5px #b0b8c6,0 0 0 3px #08090f,inset 0 1px 0 #ffffff65,inset 0 -6px 11px #000a,0 5px 14px #000b}
+body.duo #boss{top:calc(50% + 10px);padding:5px 6px 7px;background:linear-gradient(180deg,#080a11d9,#15192575);border-radius:12px}
+body.duo #ctl button{max-width:280px;height:clamp(62px,8.4vh,88px)}
+#split{height:8px;background:linear-gradient(180deg,#f0f3f8,#656c7c 38%,#090b12 68%,#a1a9b6)}
+#card{background:linear-gradient(180deg,transparent,#0a0714ba 50%,#040308f5);padding-bottom:calc(var(--b) + 25px)}
+#cname{letter-spacing:.01em;filter:drop-shadow(0 4px 6px #000c)}
+@media(max-height:560px){#logo{font-size:38px}.go{height:54px;font-size:29px}#nav button{height:44px;font-size:16px}.foot{gap:8px}}
+@media(max-width:420px){.foot{gap:10px}#nav button{height:50px}#logo{margin-top:58px!important}}
 </style></head><body data-phase="menu"><canvas id="c" aria-label="Ringside Ramp arena"></canvas>
 <div id="hud" hidden><div id="split"></div><div id="top"><div class="brand"><span class="m">RINGSIDE</span><span class="m r">RAMP</span></div>
 <div class="stat plate" id="squad"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7" r="4"/><path d="M4 21c0-6 3-9 8-9s8 3 8 9z"/><circle cx="4.6" cy="9" r="2.6" opacity=".7"/><circle cx="19.4" cy="9" r="2.6" opacity=".7"/></svg><b class="m">3</b></div>
