@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Grave Mistakes Tycoon</title>
+<meta name="claude:search" content="An idle tycoon game about running a funeral home, in the spirit of Idle Miner Tycoon. Tap floors of a cutaway building to serve guests, level them up, hire staff to run them, fix service disasters and move to bigger buildings. Bright cartoon rooms in plum, pink and gold, with a ghost uncle and a rival across the street.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#2c1a2e">
+<style>/*__FONTS__*/
+/*__CSS__*/</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="money"><strong id="cash">$0</strong><span id="rate">Tap the front desk to serve a guest</span></div>
+    <span id="boost" hidden></span>
+    <div id="buymode" role="group" aria-label="Levels to buy at once"><button type="button" data-n="1">x1</button><button type="button" data-n="10">x10</button><button type="button" data-n="max">Max</button></div>
+    <button type="button" id="goal"><span class="gtext"></span><span class="gpay"></span><i></i></button>
+  </header>
+  <main id="building" tabindex="-1">
+    <canvas id="street" role="img" aria-label="The funeral home at dusk, with Eternal Elegance across the street"></canvas>
+    <div id="rooms"></div>
+    <div id="soil"></div>
+  </main>
+  <aside id="panel" aria-label="Menu"><div id="sheet"></div></aside>
+  <nav>
+    <button type="button" data-tab="building"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>Building</button>
+    <button type="button" data-tab="upgrades"><svg viewBox="0 0 24 24"><path d="M12 3 4 12h5v8h6v-8h5z"/></svg>Upgrades<b hidden></b></button>
+    <button type="button" data-tab="move"><svg viewBox="0 0 24 24"><path d="M2 7h12v10H2zM15 10h4l3 4v3h-7zM6 16a2.4 2.4 0 1 0 .1 0M18 16a2.4 2.4 0 1 0 .1 0"/></svg>Move<b hidden></b></button>
+    <button type="button" data-tab="office"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM7 8h10v2H7zm0 4h10v1.6H7zm0 3h6v1.6H7z" fill-rule="evenodd"/></svg>Office</button>
+  </nav>
+  <button type="button" id="ghost" hidden aria-label="Catch Uncle Mort"><canvas></canvas></button>
+  <div id="floats" aria-hidden="true"></div>
+  <div id="modal" hidden></div>
+  <div id="toast" role="status"></div>
+</div>
+<script>
+/*__ENGINE__*/
+</script>
+<script>
+/*__ART__*/
+</script>
+<script>
+/*__UI__*/
+</script>
+</body>
+</html>
