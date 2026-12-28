@@ -7,7 +7,7 @@ boss in the ring. Ten matches; the tenth is the championship.
 - Controls: drag to steer, or tap a spot. Keyboard: arrows or A/D steer, X strikes (tap or hold the button on a phone), Space is the finisher, Escape pauses.
 - `src/main.js`: the game, career, cameras and menus. Combat tuning is `RAMP`, `STRIKE` and `AUTO`; the level layout is in `setup()`.
 - `src/arena.js`: the venue, ring, crowd and gates. `VENUES` sets the three arena tiers.
-- `src/rig.js`, `src/moves.js`, `src/finisher.js`: IK poses, hand-authored moves and the shared finisher timeline.
+- `src/rig.js`, `src/moves.js`, `src/finisher.js`: IK poses, hand-authored moves and the three finishers (`FINS`, one per leader, each with its own path, poses and cameras).
 - `assets/`: wrestlers and crowd. See `CHARACTERS.md`.
 - `npm ci && npm run build` rebuilds `bundle.js` after changing `src/`. Commit both: the workflow fails if they differ.
 - `python3 build.py` writes `dist/index.html`, the single offline page. Add `?fps=1` to see the frame rate, `?view=duo` or `?view=single` to force a layout.

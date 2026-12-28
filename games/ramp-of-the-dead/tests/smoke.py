@@ -278,11 +278,37 @@ def all_controls(browser, url):
     print('controls: PASS (five screen shapes)')
 
 
+def finishers(browser, url):
+    """Each leader has their own finisher: it must run start to end, land once, and hand control back."""
+    lengths = []
+    for leader in range(3):
+        context = browser.new_context(viewport={'width': 466, 'height': 678})
+        page = context.new_page()
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.add_init_script("localStorage.setItem('%s',JSON.stringify({leader:%d}))" % (KEY, leader))
+        page.goto(url)
+        ready(page)
+        play(page)
+        page.evaluate(RAMP)
+        out = page.evaluate("""()=>{const R=ringsideRamp,G=RR.G;while(G.ringTime<.5)R.step(1/60);G.meter=100;const hp=R.state.bossHP,wins=R.state.save.wins;
+            if(!R.finisher())return null;let n=0,drops=0,last=hp,bad=0,top=0,span=0;while(G.finT&&n<3000){R.step(1/60);n++;const s=R.state;if(s.bossHP<last){drops++;last=s.bossHP}
+            const x=RR.lead();if(![x.x,x.y,x.z,s.bossX,s.bossZ].every(Number.isFinite)||Math.abs(x.x)>3.6||Math.abs(x.z)>3.6||Math.abs(s.bossX)>3.4||Math.abs(s.bossZ)>3.4)bad++;top=Math.max(top,x.y);span=Math.max(span,Math.abs(x.x))}
+            const lost=hp-R.state.bossHP,due=R.state.bossMax*.16+20;for(let i=0;i<60;i++)R.step(1/60);return {n,drops,bad,top,span,lost,due,phase:R.state.phase,y:RR.lead().y,strike:R.strike()!==undefined}}""")
+        assert out and out['drops'] == 1 and out['bad'] == 0 and out['n'] < 900, out
+        assert abs(out['lost'] - out['due']) < .01 and out['phase'] == 'ring' and abs(out['y'] - .45) < .01, out
+        assert (out['top'] > 1.9) == (leader == 1), out  # only Volt Ace leaves the top rope
+        assert not errors, errors
+        lengths.append(round(out['n'] / 60, 1))
+        context.close()
+    print('finishers: PASS, seconds', lengths)
+
+
 CHECKS = {
     'single': lambda b, u: journey(b, u, 'single', {'width': 393, 'height': 852}, False),
     'duo': lambda b, u: journey(b, u, 'duo', {'width': 626, 'height': 890}, False),
     'native': lambda b, u: journey(b, u, 'native-career', {'width': 626, 'height': 890}, True),
-    'controls': all_controls, 'movement': movement, 'defeat': defeat, 'power': power_route, 'render': render, 'career': career,
+    'controls': all_controls, 'movement': movement, 'defeat': defeat, 'power': power_route, 'render': render, 'finishers': finishers, 'career': career,
 }
 
 if __name__ == '__main__':
