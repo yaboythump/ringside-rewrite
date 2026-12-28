@@ -43,8 +43,12 @@ haptics. It respects the silent switch and does not stop your music. Bundle ID
 `com.ctnetworkstudios.gravetycoon`, using the shared `ringside-testflight` secrets.
 
 The **Grave Tycoon TestFlight** workflow tests and launches the app in a simulator on `claude/**` branches.
-On `main` it also signs, uploads and confirms the build. Apple needs the app record to exist first: in App
-Store Connect choose **Apps, +, New App**, iOS, with that bundle ID. The first run registers the bundle ID.
+On `main` it also signs, uploads and confirms the build. Two one-time steps have to be
+done by hand first, because the API key may not create app IDs (Apple answers HTTP 403):
+
+1. At developer.apple.com, **Certificates, Identifiers & Profiles, Identifiers, +, App IDs, App**: register
+   the explicit bundle ID above. No capabilities are needed.
+2. In App Store Connect, **Apps, +, New App**, iOS, with that bundle ID.
 
 `tools/make_icon.mjs` redraws the app icon.
 

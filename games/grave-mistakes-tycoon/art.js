@@ -236,7 +236,7 @@ const Art = (() => {
   function street(canvas, name, place, t) {
     T = t; if (!setup(canvas, 200)) return;
     const [a, b] = pal(place), g = c.createLinearGradient(0, 0, 0, 200); g.addColorStop(0, a); g.addColorStop(1, b); box(0, 0, W, 200, g);
-    for (let i = 0; i < 26; i++) { c.globalAlpha = 0.4 + 0.4 * Math.sin(t + i); oval((i * 67) % W, (i * 29) % 80, 0.9, 0.9, '#fff'); } c.globalAlpha = 1;
+    for (let i = 0; i < 26; i++) { c.globalAlpha = 0.4 + 0.4 * Math.sin(t + i); oval((Math.sin(i * 12.99) * 43758.5 % 1 + 1) % 1 * W, (Math.sin(i * 78.23) * 12543.1 % 1 + 1) % 1 * 86, 0.9, 0.9, '#fff'); } c.globalAlpha = 1;
     oval(W * 0.16, 46, 20, 20, '#fff2cf'); oval(W * 0.16 - 6, 42, 4, 4, '#f0dcae'); oval(W * 0.16 + 6, 52, 3, 3, '#f0dcae');
     for (let i = 0; i < 3; i++) { const x = ((t * (4 + i * 2) + i * 170) % (W + 120)) - 60; c.globalAlpha = 0.28; oval(x, 40 + i * 22, 30, 7, '#fff'); oval(x + 14, 35 + i * 22, 16, 8, '#fff'); c.globalAlpha = 1; }
     c.fillStyle = '#4a2c50'; c.beginPath(); c.moveTo(0, 170); c.quadraticCurveTo(W * 0.3, 118, W * 0.55, 156); c.quadraticCurveTo(W * 0.8, 126, W, 150); c.lineTo(W, 200); c.lineTo(0, 200); c.fill();
