@@ -21,5 +21,7 @@ They need Python with `bpy`, `numpy`, `scipy` and `pillow`, the MPFB2 data (path
 | Sculpts, gear, belt, hair, painted textures, moves, arena, crowd cards, interface | Original | Project |
 | three.js 0.188, including the bundled meshoptimizer decoder | three.js and meshoptimizer authors | MIT |
 | Lilita One | Google Fonts | SIL OFL 1.1 |
+| Ring announcer and crowd voices (`assets/voice.mp3`, made by `tools/voices.py`) | Synthetic speech from the Kokoro-82M model; nobody was recorded or imitated | Apache 2.0 |
+| Entrance music and impact sounds | Original, synthesised in `src/sound.js` | Project |
 
 Nothing was purchased.

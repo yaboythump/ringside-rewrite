@@ -22,7 +22,7 @@ const splash=clip([{t:0,...g,py:.66,ppitch:.30,sx:.60,hx:-.6,bx:.35,by:-.55,bz:-
  {t:1.50,...g,py:.58,ppitch:.75,sx:.55,hx:-.5,bx:.25,by:-.75,bz:.35,bf:.3,air:0,fx:.12,laz:.25,raz:-.45,rap:1.0,ray:.05,fk:.3},
  {t:2.0,...g,py:.98,sx:-.22,hx:-.3,bx:.40,by:.80,bz:.06,bf:1,air:0,fx:.14,laz:.04,raz:-.04},{t:2.55,...g,py:.98,sx:-.24,hx:-.32,bx:.42,by:.82,bz:.06,bf:1,air:0,fx:.14,laz:.04,raz:-.04}]);
 const crunch=clip([{t:0,...FLAT},{t:.07,...FLAT,py:.10,sx:.75,hx:.5,bx:.5,by:.1,bz:.6,bf:.1,fy:.22,fz:.34},{t:.30,...FLAT,py:.115,sx:.30,hx:.3,bx:.6,by:-.1,bz:.35,fy:.15,fz:.25},{t:.75,...FLAT},{t:3,...FLAT}]);
-const volt={dur:6.65,hit:SPLASH,slow:[[LAND+.18,LAND+.55,.7],[FLY+.14,SPLASH-.14,.38],[SPLASH-.02,SPLASH+.10,.22]],marks:[[.46,.55,1.35]],wide:[2.05,42],
+const volt={still:true,dur:6.65,hit:SPLASH,slow:[[LAND+.18,LAND+.55,.7],[FLY+.14,SPLASH-.14,.38],[SPLASH-.02,SPLASH+.10,.22]],marks:[[.46,.55,1.35]],wide:[2.05,42],
  // the boss lies where the dropkick left him, so he is placed in the starting frame rather than the attacker's
  chest(O){return [O.x,O.z-2.02-.42]},
  place(t,O,out){const [bx,bz]=this.chest(O);let dx=CX-O.x,dz=CZ-O.z,y=0;const d=Math.hypot(dx,dz);dx/=d;dz/=d;const ex=CX-dx*.95,ez=CZ-dz*.95,ry=Math.atan2(dx,dz)+2*PI; // turns by the short way round
@@ -97,9 +97,9 @@ const at={},fr={},off={};
 // Poses both wrestlers at time t. O is the spot where the move started; floor is the mat height.
 export function finPose(F,A,B,t,P,O,floor){const root=A.root;F.place(t,O,at);root.position.set(at.x,floor+at.y,at.z);root.rotation.y=at.yaw;root.updateMatrixWorld(true);
  // once the boss has landed he stays put while the attacker gets up
- if(F===volt)Object.assign(fr,{x:O.x,z:O.z,yaw:PI});else F.place(Math.min(t,F.hit),O,fr);
- F.vic(t,P,off);const own=P[1]*B.hip;let hip=own;if(off.h){const {a,b,e}=off.h;hip=mix(a??own,b??own,e)}
+ if(F.still)Object.assign(fr,{x:O.x,z:O.z,yaw:PI});else F.place(Math.min(t,F.hit),O,fr);
+ F.vic(t,P,off,O);const own=P[1]*B.hip;let hip=own;if(off.h){const {a,b,e}=off.h;hip=mix(a??own,b??own,e)}
  const s=Math.sin(fr.yaw),c=Math.cos(fr.yaw);B.root.position.set(fr.x+c*off.x+s*off.z,floor+hip-own,fr.z-s*off.x+c*off.z);B.root.rotation.y=fr.yaw+PI;B.apply(P);B.root.updateMatrixWorld(true);
- F.att(t,P);const G=F.grip,k=G?sm((t-G[0])/(G[1]-G[0]))*(1-sm((t-G[2])/(G[3]-G[2]))):0;
- for(const q of 'lr'){const R=A.reach[q];R.w=k;if(k>0){v.set(...F.hands[q]).applyQuaternion(B.B.pelvis.w).add(B.B.pelvis.p);B.root.localToWorld(v);root.worldToLocal(v);R.p.copy(v)}}
+ F.att(t,P,O);const G=F.grip,k=G?sm((t-G[0])/(G[1]-G[0]))*(1-sm((t-G[2])/(G[3]-G[2]))):0;
+ for(const q of 'lr'){const R=A.reach[q];if(k>0&&F.hands[q]){R.w=k;v.set(...F.hands[q]).applyQuaternion(B.B.pelvis.w).add(B.B.pelvis.p);B.root.localToWorld(v);root.worldToLocal(v);R.p.copy(v)}}
  A.apply(P);A.reach.l.w=A.reach.r.w=0}

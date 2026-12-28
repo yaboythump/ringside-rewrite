@@ -16,13 +16,13 @@ export function logo(g,x,y,s){metalText(g,'RINGSIDE',x,y-s*.42,s);metalText(g,'R
 // heightfield -> normal map
 export function bump(w,h,f,k=2,rep){const c=canvas(w,h,f),g=c.getContext('2d'),I=g.getImageData(0,0,w,h),d=I.data,H=new Float32Array(w*h);for(let i=0;i<w*h;i++)H[i]=d[i*4]/255;for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,dx=(H[y*w+(x+1)%w]-H[y*w+(x+w-1)%w])*k,dy=(H[((y+1)%h)*w+x]-H[((y+h-1)%h)*w+x])*k,l=1/Math.hypot(dx,dy,1);d[i*4]=(-dx*l*.5+.5)*255;d[i*4+1]=(dy*l*.5+.5)*255;d[i*4+2]=(l*.5+.5)*255;d[i*4+3]=255}g.putImageData(I,0,0);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;if(rep)t.repeat.set(...rep);t.anisotropy=8;return t}
 const grain=(g,w,h,a,n=9000)=>{for(let i=0;i<n;i++){const v=rnd()*255|0;g.fillStyle=`rgba(${v},${v},${v},${a})`;g.fillRect(rnd()*w,rnd()*h,1+rnd()*2,1+rnd()*2)}};
-const std=(o)=>new T.MeshStandardMaterial(o),glow=(c,k=1)=>new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(k)});
-const box=(w,h,d,r=.03,s=2)=>new RoundedBoxGeometry(w,h,d,s,Math.min(r,w/2.01,h/2.01,d/2.01));
-const at=(g,x,y,z,rx=0,ry=0,rz=0)=>g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),new T.Vector3(1,1,1)));
-const merge=l=>mergeGeometries(l.map(g=>g.index?g.toNonIndexed():g));
-const cyl=(r,h,n=14)=>new T.CylinderGeometry(r,r,h,n);
+export const std=(o)=>new T.MeshStandardMaterial(o),glow=(c,k=1)=>new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(k)});
+export const box=(w,h,d,r=.03,s=2)=>new RoundedBoxGeometry(w,h,d,s,Math.min(r,w/2.01,h/2.01,d/2.01));
+export const at=(g,x,y,z,rx=0,ry=0,rz=0)=>g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),new T.Vector3(1,1,1)));
+export const merge=l=>mergeGeometries(l.map(g=>g.index?g.toNonIndexed():g));
+export const cyl=(r,h,n=14)=>new T.CylinderGeometry(r,r,h,n);
 function rod(a,b,r,n=5){const d=new T.Vector3().subVectors(b,a),g=new T.CylinderGeometry(r,r,d.length(),n,1,true);g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),d.clone().normalize()));return g.translate((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2)}
-function truss(len,w=.42){const v=(x,y,z)=>new T.Vector3(x,y,z),o=[],n=Math.round(len/.62),q=w/2;for(const [y,z] of [[q,q],[q,-q],[-q,q],[-q,-q]])o.push(rod(v(-len/2,y,z),v(len/2,y,z),.028,6));for(let i=0;i<n;i++){const a=-len/2+len*i/n,b=-len/2+len*(i+1)/n,f=i%2?1:-1;o.push(rod(v(a,q*f,q),v(b,-q*f,q),.014,4),rod(v(a,q*f,-q),v(b,-q*f,-q),.014,4),rod(v(a,q,q*f),v(b,q,-q*f),.014,4),rod(v(a,-q,q*f),v(b,-q,-q*f),.014,4))}return merge(o)}
+export function truss(len,w=.42){const v=(x,y,z)=>new T.Vector3(x,y,z),o=[],n=Math.round(len/.62),q=w/2;for(const [y,z] of [[q,q],[q,-q],[-q,q],[-q,-q]])o.push(rod(v(-len/2,y,z),v(len/2,y,z),.028,6));for(let i=0;i<n;i++){const a=-len/2+len*i/n,b=-len/2+len*(i+1)/n,f=i%2?1:-1;o.push(rod(v(a,q*f,q),v(b,-q*f,q),.014,4),rod(v(a,q*f,-q),v(b,-q*f,-q),.014,4),rod(v(a,q,q*f),v(b,q,-q*f),.014,4),rod(v(a,-q,q*f),v(b,-q,-q*f),.014,4))}return merge(o)}
 // ---------- LED surfaces
 const LEDV=`varying vec2 vUv;varying vec3 vW;void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const fogF=`float fg=1.-exp(-pow(distance(vW,cameraPosition)*.0125,2.));`;
