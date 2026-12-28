@@ -5,7 +5,8 @@ const {chromium} = createRequire(import.meta.url)('playwright');
 const page$ = new URL('../../grave-mistakes-tycoon.html', import.meta.url).href, out = process.argv[2];
 const browser = await chromium.launch();
 const context = await browser.newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
-const page = await context.newPage(), errors = [], requests = [];
+const page = await context.newPage(); page.setDefaultTimeout(8000);
+const errors = [], requests = [];
 page.on('pageerror', e => errors.push(String(e))); page.on('console', m => m.type() === 'error' && errors.push(m.text()));
 page.on('request', r => /^https?:/.test(r.url()) && requests.push(r.url()));
 const shot = name => out ? page.screenshot({path: `${out}/${name}.png`}) : null;
@@ -25,7 +26,7 @@ await page.locator('.up').first().click(); assert.equal(await page.evaluate(() =
 await give(60); await page.locator('.hire').first().click();
 const a = await cash(); await page.waitForTimeout(3200); assert(await cash() > a, 'staff earn without taps');
 // Collect a goal
-await page.evaluate(() => { __game.state.stats.served = 5; __game.refresh(); }); await page.locator('#goal').click();
+await page.evaluate(() => { __game.state.stats.served = 5; __game.refresh(); }); await page.locator('#goal').click({force: true}); // it pulses, so never counts as still
 assert.equal(await page.evaluate(() => __game.state.goal), 1);
 // Open the prep room, meet Vivian
 await give(120); await page.locator('[data-act=open]').click(); await page.waitForTimeout(900); await shot('03-prep-story'); await skip();

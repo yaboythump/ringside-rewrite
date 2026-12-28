@@ -15,7 +15,7 @@ body{color:var(--ink);font:600 15px/1.4 Nunito,"Trebuchet MS",sans-serif;user-se
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 canvas{display:block;width:100%}
-#app{position:relative;height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;overflow:clip}
+#app{position:relative;height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;overflow:clip;padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px)}
 header{grid-row:1;z-index:3;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:calc(10px + var(--sat)) 16px 10px;background:var(--plum)}
 .money strong{display:block;font:400 32px/1 var(--big);color:var(--gold);font-variant-numeric:tabular-nums}
 .money span{display:block;font-size:13px;color:var(--soft);margin-top:3px}
@@ -89,7 +89,7 @@ nav b{position:absolute;top:5px;left:calc(50% + 10px);min-width:19px;height:19px
  .stage canvas{height:176px}#street{height:230px}
 }
 @media(max-height:480px) and (min-width:680px){
- header{grid-template-columns:auto minmax(0,1fr) auto auto;padding-block:calc(6px + var(--sat)) 6px;padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px))}
+ header{grid-template-columns:auto minmax(0,1fr) auto auto;padding-block:calc(6px + var(--sat)) 6px}
  #goal{grid-column:2;grid-row:1}.money strong{font-size:24px}.money span{margin-top:1px}
  #street{height:96px}.stage canvas{height:150px}nav button{height:46px}nav svg{height:20px}
 }
@@ -361,7 +361,7 @@ const Art = (() => {
     at(x, y, () => {
       if (!p.ghost) { oval(0, 0, 13, 2.4, '#1a081c44'); line('#2b2030', 5, -4, -14, -4 + step, -2); line('#2b2030', 5, 4, -14, 4 - step, -2); }
       c.translate(0, -bob);
-      if (p.ghost) { c.globalAlpha = 0.88; c.fillStyle = p.coat; c.beginPath(); c.moveTo(-11, -34); c.quadraticCurveTo(-15, -10, -13 + wave(3, 3), 4); for (let i = -2; i < 3; i++) c.quadraticCurveTo(i * 5 + 1, i % 2 ? 6 : -6, i * 5 + 3 + wave(3, 2), 0); c.quadraticCurveTo(15, -12, 11, -34); c.fill(); }
+      if (p.ghost) { c.globalAlpha = 0.88; c.fillStyle = p.coat; c.beginPath(); c.moveTo(-9, -37); c.quadraticCurveTo(-15, -26, -13 + wave(3, 3), 4); for (let i = -2; i < 3; i++) c.quadraticCurveTo(i * 5 + 1, i % 2 ? 6 : -6, i * 5 + 3 + wave(3, 2), 0); c.quadraticCurveTo(15, -26, 9, -37); c.fill(); }
       else { box(-10, -36, 20, 25, p.coat, 6); box(4, -35, 6, 23, '#1a081c22', 5); }
       if (p.tie) poly(p.tie, -2, -35, 2, -35, 3, -22, 0, -18, -3, -22);
       if (p.collar) box(-4, -37, 8, 3.6, '#fff', 1);

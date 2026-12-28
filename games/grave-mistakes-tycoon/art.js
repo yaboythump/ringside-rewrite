@@ -63,7 +63,7 @@ const Art = (() => {
     at(x, y, () => {
       if (!p.ghost) { oval(0, 0, 13, 2.4, '#1a081c44'); line('#2b2030', 5, -4, -14, -4 + step, -2); line('#2b2030', 5, 4, -14, 4 - step, -2); }
       c.translate(0, -bob);
-      if (p.ghost) { c.globalAlpha = 0.88; c.fillStyle = p.coat; c.beginPath(); c.moveTo(-11, -34); c.quadraticCurveTo(-15, -10, -13 + wave(3, 3), 4); for (let i = -2; i < 3; i++) c.quadraticCurveTo(i * 5 + 1, i % 2 ? 6 : -6, i * 5 + 3 + wave(3, 2), 0); c.quadraticCurveTo(15, -12, 11, -34); c.fill(); }
+      if (p.ghost) { c.globalAlpha = 0.88; c.fillStyle = p.coat; c.beginPath(); c.moveTo(-9, -37); c.quadraticCurveTo(-15, -26, -13 + wave(3, 3), 4); for (let i = -2; i < 3; i++) c.quadraticCurveTo(i * 5 + 1, i % 2 ? 6 : -6, i * 5 + 3 + wave(3, 2), 0); c.quadraticCurveTo(15, -26, 9, -37); c.fill(); }
       else { box(-10, -36, 20, 25, p.coat, 6); box(4, -35, 6, 23, '#1a081c22', 5); }
       if (p.tie) poly(p.tie, -2, -35, 2, -35, 3, -22, 0, -18, -3, -22);
       if (p.collar) box(-4, -37, 8, 3.6, '#fff', 1);

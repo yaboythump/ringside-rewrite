@@ -36,7 +36,18 @@ node tests/smoke.mjs shots/   # plays the built page in Chromium (needs Playwrig
 
 To change the pacing, edit the tables at the top of `engine.js` and rerun `balance.mjs`.
 
-An app wrapper can provide `window.GraveNative` with `getItem`, `setItem` and `post`, the same shape as
-the Worst Roommates bridge. Save keys are `gmt_save` and `gmt_sound`.
+## iPhone app (TestFlight)
+
+`ios/` wraps the built page. The app keeps the save itself, so it survives WebKit storage resets, and adds
+haptics. It respects the silent switch and does not stop your music. Bundle ID
+`com.ctnetworkstudios.gravetycoon`, using the shared `ringside-testflight` secrets.
+
+The **Grave Tycoon TestFlight** workflow tests and launches the app in a simulator on `claude/**` branches.
+On `main` it also signs, uploads and confirms the build. Apple needs the app record to exist first: in App
+Store Connect choose **Apps, +, New App**, iOS, with that bundle ID. The first run registers the bundle ID.
+
+`tools/make_icon.mjs` redraws the app icon.
+
+The wrapper provides `window.GraveNative` (`getItem`, `setItem`, `post`). Save keys are `gmt_save` and `gmt_sound`.
 
 All characters are fictional.
