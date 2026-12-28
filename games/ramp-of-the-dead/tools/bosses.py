@@ -6,12 +6,12 @@ SILVER=('#c9d0de',.22,.9)
 def jack_relief(P,CH): return [(kneepad(P,CH['leg']),.014,1),(wrist(P,CH['arm'],CH['hand'],.30,1.24),.003,0)]
 def jack_paint(p):
     paint_skin(p,'#c08d6b','#b04a38','#96503f',.46,1,7);face(p,'#2a1238',.9,'#2a1238',.55)
-    d=1.175-p.z;t=(1-p.arm)*(1-p.head)*p.bodym*ss(0,.002,d);p.lay(t,'#3b1a5c',.55,0,.0015);p.h+=t*(weave(p)+folds(p)*1.6)
+    d=waist(p,1.200)-p.z;t=(1-p.arm)*(1-p.head)*p.bodym*ss(0,.002,d);cloth(p,t);p.lay(t,'#3b1a5c',.55,0,.0015);p.h+=t*(weave(p)+folds(p)*1.6)
     p.col*=(1-.45*t*ss(.45,.75,fbm(p.P,.09,4,31)))[...,None]
     n=fbm(p.P*np.array([1,1,.6]),.05,4,33);sp=t*p.leg*ss(.60,.62,n);p.lay(sp,'#a8ea3a',.45,0,.0010)
     s=ss(-.02,.02,p.N[...,0]*np.sign(p.x)-.55);z=((p.z*9+.35*np.sin(p.y*30))%1);p.lay(t*p.leg*s*ss(0,.03,z)*ss(.45,.42,z),'#a8ea3a',.35,0,.0010)
     rip=t*p.leg*front(p)*ss(.68,.69,fbm(p.P*np.array([.6,1,3]),.05,3,35))*ss(.62,.70,p.z);p.lay(rip,'#a97657',.6,0,-.0025)
-    p.lay(t*ss(1.125,1.128,p.z),'#101014',.35,0,.0028);st=(((np.arctan2(p.x,-p.y)*11)%1)-.5)**2+(((p.z-1.150)*40))**2*.10;p.lay(t*ss(1.125,1.128,p.z)*ss(.06,.045,st),*SILVER,.003)
+    p.lay(t*ss(.050,.047,d),'#101014',.35,0,.0028);st=(((np.arctan2(p.x,-p.y)*11)%1)-.5)**2+(((d-.025)*40))**2*.10;p.lay(t*ss(.050,.047,d)*ss(.06,.045,st),*SILVER,.003)
     pads(p,kneepad(p.P,p.leg)*p.bodym,'#141418','#a8ea3a',kedge(p.z));tape(p,wrist(p.P,p.arm,p.hand,.30,1.24),'#d9cfb8')
     # skull-and-crossbones style chest tattoo replaced by an original gutter-crown mark
     q=np.stack([p.x/.085,(p.z-1.50)/.06],-1);cr=poly(q,np.array([[-1,-.7],[1,-.7],[1.15,.8],[.5,.0],[0,1.],[-.5,.0],[-1.15,.8]],float))
@@ -25,7 +25,7 @@ def titan_relief(P,CH): return [(kneepad(P,CH['leg']),.020,1),(elbow(P,CH['arm']
 def titan_paint(p):
     paint_skin(p,'#9a5f45','#9c3f2b','#7c3d30',.38,1,8);face(p,'#120b09',1.,'#120b09',.25)
     low=.90;strap=.060-np.abs(p.ax-.150-.10*np.clip(p.z-1.6,-.2,.15));body=np.where(p.y<0,1.30+1.9*np.maximum(0,p.ax-.08)-p.z,1.40-p.z);d=np.minimum(np.maximum(body,np.minimum(strap,1.84-p.z)),p.z-low)
-    t=(1-ss(.0,.35,p.arm-.35))*(1-p.head)*p.bodym*ss(0,.002,d);p.lay(t,'#15151a',.38,0,.0025);p.h+=t*(leather(p)+folds(p)*.6);p.lay(t*np.exp(-((d-.012)/.010)**6),'#ff6a14',.30,0,.0016)
+    t=(1-ss(.0,.35,p.arm-.35))*(1-p.head)*p.bodym*ss(0,.002,d);cloth(p,t);p.lay(t,'#15151a',.38,0,.0025);p.h+=t*(leather(p)+folds(p)*.6);p.lay(t*np.exp(-((d-.012)/.010)**6),'#ff6a14',.30,0,.0016)
     # molten cracks
     n=np.abs(fbm(p.P,.10,4,41)-.5);cr=t*ss(.030,.012,n)*ss(1.30,1.05,p.z);p.lay(cr,'#ff7a1c',.30,0,-.0012);p.lay(cr*ss(.012,.004,n),'#ffd36a',.25,0,0)
     h=np.minimum(.085-p.ax,.030-np.abs(p.z-1.135));p.lay(t*np.exp(-((p.z-1.135)/.028)**6),'#0d0d10',.35,0,.002);p.lay(t*front(p)*ss(0,.002,h),'#c3c8d2',.24,.9,.004);p.lay(t*front(p)*np.exp(-((h-.008)/.0025)**2),'#ff6a14',.3,0,.001)
@@ -42,7 +42,7 @@ def ph_paint(p):
     paint_skin(p,'#b98a6c','#b04a38','#8f4238',.42,0,9);P=p.P;ez=EYE[2]
     # suit: torso, legs and sleeves, open at the chest
     v=np.where(p.y<0,(p.z-1.30)-1.25*p.ax,-1.);op=ss(0,.004,v)*(1-p.arm);d=1.72-p.z
-    t=(1-p.head)*p.bodym*ss(0,.002,d)*(1-op);p.lay(t,'#1b1a4a',.30,0,.0015);p.h+=t*(weave(p)+folds(p)*.7)
+    t=(1-p.head)*p.bodym*ss(0,.002,d)*(1-op);cloth(p,t*(1-p.arm)*ss(1.40,1.30,p.z));p.lay(t,'#1b1a4a',.30,0,.0015);p.h+=t*(weave(p)+folds(p)*.7)
     p.lay((1-p.head)*(1-p.arm)*p.bodym*np.exp(-((v+.010)/.009)**6)*ss(0,.002,d)*(p.y<.02),*SILVER,.0014)
     # silver diamond ladder on the thighs and sides
     sx=(p.ax-.165)/.050;sz=((p.z*7.2)%1-.5)*2.;dm=1-np.abs(sx)-np.abs(sz)*.95;q=t*p.leg*front(p,.1,.35)*ss(.62,.66,p.z)*ss(1.06,1.02,p.z);p.lay(q*ss(-.12,-.08,dm),'#0c0c22',.3,0,0);p.lay(q*ss(0,.05,dm),*SILVER,.0014);p.lay(q*ss(.42,.47,dm),'#6a5cff',.2,.2,.0008)

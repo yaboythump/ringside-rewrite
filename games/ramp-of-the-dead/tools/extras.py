@@ -6,10 +6,10 @@ def rival_paint(main,trim,pat,skin,brow,beard,hairc,scalp,singlet):
     def f(p):
         paint_skin(p,skin,'#b04a38','#8a463b',.40,0,6 if singlet else 5);face(p,brow,beard,hairc,scalp);front=ss(.2,.5,-p.N[...,1])
         low=1.0 if singlet else .93
-        d=np.minimum((1.60 if singlet else 1.19)-p.z,p.z-low)
+        d=np.minimum((1.60 if singlet else waist(p,1.205))-p.z,p.z-low)
         if singlet: # deep scooped singlet with shoulder straps
             strap=.052-np.abs(p.ax-.135-.10*np.clip(p.z-1.6,-.2,.15));body=np.where(p.y<0,1.33+2.2*np.maximum(0,p.ax-.08)-p.z,1.42-p.z);d=np.minimum(np.maximum(body,np.minimum(strap,1.80-p.z)),p.z-low)
-        t=(1-ss(.0,.35,p.arm-.35))*(1-p.head)*p.bodym*ss(0,.002,d);p.lay(t,main,.36,0,.002);p.h+=t*(weave(p)+folds(p)*.7)
+        t=(1-ss(.0,.35,p.arm-.35))*(1-p.head)*p.bodym*ss(0,.002,d);cloth(p,t);p.lay(t,main,.36,0,.002);p.h+=t*(weave(p)+folds(p)*.7)
         p.lay(t*np.exp(-((d-.010)/.008)**6),trim,.35,0,.0012)
         if pat=='chevron':
             v=((p.z*7+p.ax*7)%1);p.lay(t*ss(.03,.05,d)*ss(.0,.03,v)*ss(.36,.33,v)*ss(1.02,1.08,p.z),trim,.35,0,.0006)
@@ -36,7 +36,7 @@ def fan(sex,race,muscle,weight,height,skin,shirt,pants,hair,tip,logo,sleeve=.55,
         t=ss(EYE[2]+.03,EYE[2]+.09,P[:,2]);b=ss(-.04,.04,P[:,1])
         return (.016+.02*t+(.10*b if long else 0)),np.stack([0*t,.3*b,(-1.4 if long else .1)*b],1)
     h=[dict(on='scalp',style=st,col=hair,tip=tip,layers=12)] if hair else []
-    return dict(mix=m,boot=.44,relief=relief,paint=paint,iris='#4a3222',hair=h)
+    return dict(seat=False,mix=m,boot=.44,relief=relief,paint=paint,iris='#4a3222',hair=h)
 SPEC.update(
  fan0=fan('male','caucasian',.5,.2,.1,'#c98f6e','#c3142a','#2b3a55','#2a180e','#6a4424','#f4f4f4'),
  fan1=fan('female','caucasian',.4,0,.0,'#d9a27e','#17181d','#22304a','#5a3418','#b07a3c','#ffc83c',.4,True),

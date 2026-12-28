@@ -33,7 +33,9 @@ def build(name,spec):
     # --- gear thickness is real geometry
     N=normals(V[:n],[f for f in F if max(f)<n]);N=np.concatenate([N,np.zeros((len(V)-n,3))])
     A=adjacency([f for f in F if max(f)<n],len(V))
-    for m,h,smooth in spec['relief'](P0,CH):
+    # stretch fabric spans the seat instead of following every contour
+    seat=ss(.0,.03,P0[:,1])*ss(.095,.045,np.abs(P0[:,0]))*ss(.93,.99,P0[:,2])*ss(1.34,1.27,P0[:,2])*(1-CH['arm'])
+    for m,h,smooth in ([(seat,.004,14)] if spec.get('seat',True) else [])+spec['relief'](P0,CH):
         for _ in range(smooth):
             S=A@V;V[:n]=V[:n]*(1-m[:n,None])+S[:n]*m[:n,None]
         V[:n]+=N[:n]*(m*h)[:n,None]
