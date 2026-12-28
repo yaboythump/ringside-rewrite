@@ -38,6 +38,25 @@ def build(name,spec):
     # --- gear thickness is real geometry
     N=normals(V[:n],[f for f in F if max(f)<n]);N=np.concatenate([N,np.zeros((len(V)-n,3))])
     A=adjacency([f for f in F if max(f)<n],len(V))
+    if spec.get('resculpt'):
+        # Rebuild surface contour: low-frequency muscle bellies, relaxed abdominals, subtle chest.
+        # Reference-space masks preserve skinning and the original UV layout; rig joints are recomputed.
+        name=spec['resculpt'];x,y,z=P0.T;ax=np.abs(x);torso=(1-CH['arm'])*(1-CH['head'])*ss(1.14,1.25,z)*ss(1.73,1.65,z)
+        front=ss(.1,.65,-N[:,1]);back=ss(.1,.65,N[:,1])
+        smooth=torso*front*ss(1.14,1.20,z)*ss(1.48,1.38,z)*.27
+        for _ in range(2):
+            S=A@V;V[:n]=V[:n]*(1-smooth[:n,None])+S[:n]*smooth[:n,None]
+        ab={'vex':.95,'volt':.75,'gold':.72,'jack':.64,'titan':0.,'phantom':.7,'king':.50}[name]
+        relief=np.zeros_like(z)
+        for zi,amp in ((1.245,.0085),(1.315,.0095),(1.375,.0070)):
+            relief+=ab*amp*np.exp(-((ax-.052)/.052)**2-((z-zi)/.034)**2)
+        pec={'vex':.010,'volt':.008,'gold':.018,'jack':.006,'titan':.018,'phantom':.010,'king':.015}[name]
+        relief+=pec*np.exp(-((ax-.11)/.10)**2-((z-1.54)/.062)**2)
+        relief*=torso*front
+        V[:n]+=N[:n]*relief[:n,None]
+        scale=spec['height_target']/V[:n,2].max();V*=scale
+        N=normals(V[:n],[f for f in F if max(f)<n]);N=np.concatenate([N,np.zeros((len(V)-n,3))])
+
     # stretch fabric spans the seat instead of following every contour
     seat=ss(.0,.03,P0[:,1])*ss(.095,.045,np.abs(P0[:,0]))*ss(.93,.99,P0[:,2])*ss(1.34,1.27,P0[:,2])*(1-CH['arm'])
     for m,h,smooth in ([(seat,.004,14)] if spec.get('seat',True) else [])+spec['relief'](P0,CH):
@@ -115,8 +134,16 @@ def build(name,spec):
     same=lambda a,b:(np.roll(cov,a,(0,1))&np.roll(cov,b,(0,1))&(np.roll(K,a,(0,1))==K)&(np.roll(K,b,(0,1))==K))
     gx=(np.roll(h,-1,1)-np.roll(h,1,1))/2/np.clip(du,2e-4,.01)*same((0,-1),(0,1));gy=(np.roll(h,-1,0)-np.roll(h,1,0))/2/np.clip(dv,2e-4,.01)*same((-1,0),(1,0))
     nm=np.stack([-np.clip(gx,-1.6,1.6),np.clip(gy,-1.6,1.6),np.ones_like(gx)],-1);nm/=np.linalg.norm(nm,axis=-1,keepdims=True)
-    ao=bake_ao(pos,tri,tuv);ao=np.asarray(Image.fromarray(ao).resize((RES,RES),Image.BICUBIC));ao=np.clip(ao,0,1)
-    col=fill(np.clip(p.col*(.72+.28*ao[...,None]**1.2),0,1),cov);orm=fill(np.stack([ao,np.clip(p.rough,.05,1),np.clip(p.metal,0,1)],-1),cov);nm=fill(nm*.5+.5,cov);nm[~(ndi.distance_transform_edt(~cov)<24)]=[.5,.5,1]
+    if spec.get('resculpt'):
+        # Soft local geometric occlusion. Ignore coincident UV seam copies.
+        d,ix=cKDTree(pos).query(pos,k=40);v=pos[ix]-pos[:,None,:]
+        dot=np.sum(v*nrm[:,None,:],axis=-1)/np.maximum(d,1e-6)
+        occ=np.maximum(dot,0.)*np.exp(-d/.065)*(d>.002)
+        vao=np.clip(1.-occ.sum(1)*.018,.74,1.).astype(np.float32)
+        ar,acov=raster(tuv,tri,vao[:,None],RES);ao=fill(ar[...,0],acov);ao=np.where(acov,ao,1.)
+    else:
+        ao=bake_ao(pos,tri,tuv);ao=np.asarray(Image.fromarray(ao).resize((RES,RES),Image.BICUBIC));ao=np.clip(ao,0,1)
+    col=fill(np.clip(p.col*(.91+.09*ao[...,None]**1.2),0,1),cov);orm=fill(np.stack([ao,np.clip(p.rough,.05,1),np.clip(p.metal,0,1)],-1),cov);nm=fill(nm*.5+.5,cov);nm[~(ndi.distance_transform_edt(~cov)<24)]=[.5,.5,1]
     im=lambda a,r:Image.fromarray((np.clip(a,0,1)*255+.5).astype(np.uint8)).resize((r,r),Image.LANCZOS)
     tex=[im(col,2048),im(orm,1024),im(nm,1024)]
     # --- hair

@@ -27,3 +27,16 @@ They need Python with `bpy`, `numpy`, `scipy` and `pillow`, the MPFB2 data (path
 | Remaining impact sounds and fallback themes | Original, synthesised in `src/sound.js` | Project |
 
 Nothing was purchased.
+
+## December 28 Character Resculpt
+
+The seven named wrestlers are rebuilt by `tools/resculpt.py` from individual CC0 body target blends, new contour sculpts and revised materials. The new shapes preserve the game's existing joint names, weighted skin and nominal height. The old GLBs are not used as input. Faces, necks, shoulders, torsos, limbs, skin and costume relief are generated anew. Vex and Phantom have new mask panels; Volt, Jack and King have new hair shape and materials. The rebuild uses soft geometry-derived occlusion for these models instead of the older hard painted muscle shading. This is an original art-directed game mesh implementation, not a photogrammetric reproduction of the concept boards.
+
+From the game root, unpack the CC0 MPFB2 data at `an/anny/data/mpfb2` (the anny 0.6.2 wheel), install numpy/scipy/Pillow, and run:
+
+```sh
+mkdir -p out
+RR_RES=1536 python tools/resculpt.py vex volt gold jack titan phantom king
+# Run tools/opt.mjs from an environment with @gltf-transform/*, meshoptimizer and sharp:
+RR_INPUT=/absolute/game/out RR_OUTPUT=/absolute/game/assets node tools/opt.mjs vex:2048 volt:2048 gold:2048 jack:2048 titan:2048 phantom:2048 king:2048
+```

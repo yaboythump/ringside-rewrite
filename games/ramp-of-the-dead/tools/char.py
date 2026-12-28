@@ -97,15 +97,15 @@ def paint_skin(p,tone,blush,lip,sweat=.42,hairy=0,seed=0):
     # muscle relief on top of the sculpted mesh
     nav=1.262;H=np.zeros_like(z)
     for zi,hh,wd in((1.225,.030,.036),(1.292,.026,.038),(1.350,.025,.039),(1.405,.022,.040)):
-        H+=.0115*np.exp(-(((ax-.041)/(.031))**4+((z-zi)/hh)**4))
+        H+=.0045*np.exp(-(((ax-.045)/(.036))**2+((z-zi)/(hh*1.35))**2))
     H*=front*torso
-    H-=.0035*np.exp(-(ax/.007)**2)*ss(1.17,1.22,z)*ss(1.60,1.50,z)*front*torso
-    H-=.0045*np.exp(-(((z-1.462)-.055*np.cos((ax-.115)*16)*-1-.02)/.011)**2)*ss(.02,.05,ax)*ss(.215,.17,ax)*front*torso  # under-pec line
+    H-=.0009*np.exp(-(ax/.012)**2)*ss(1.17,1.22,z)*ss(1.60,1.50,z)*front*torso
+    H-=.0018*np.exp(-(((z-1.462)-.055*np.cos((ax-.115)*16)*-1-.02)/.011)**2)*ss(.02,.05,ax)*ss(.215,.17,ax)*front*torso  # under-pec line
     sh=(P-j0('upperarm_l')*np.array([1,1,1]))if 0 else None;H-=.0022*np.exp(-((p.ua-.50+.10*np.cos((p.y+.03)*30))/.055)**2)*p.arm*ss(.35,.45,p.ua+.0)  # deltoid tie-in
-    H-=.004*np.exp(-((p.y+.028)/.009)**2)*p.arm*ss(.45,.6,p.ua)*ss(1.0,.9,p.ua)  # biceps / triceps split
+    H-=.0011*np.exp(-((p.y+.028)/.015)**2)*p.arm*ss(.45,.6,p.ua)*ss(1.0,.9,p.ua)  # biceps / triceps split
     for k in range(4): # serratus / ribs
-        l=(z-(1.44-.042*k))+.75*(ax-.15);H+=.0045*np.exp(-(l/.013)**2)*ss(.115,.14,ax)*ss(.215,.18,ax)*torso*ss(.05,.4,1-np.abs(y+.03)*6)
-    H-=.006*np.exp(-(((z-1.09)-1.15*(ax-.035))/.012)**2)*ss(.03,.06,ax)*ss(.16,.13,ax)*front*torso  # V-line
+        l=(z-(1.44-.042*k))+.75*(ax-.15);H+=.0011*np.exp(-(l/.019)**2)*ss(.115,.14,ax)*ss(.215,.18,ax)*torso*ss(.05,.4,1-np.abs(y+.03)*6)
+    H-=.0016*np.exp(-(((z-1.09)-1.15*(ax-.035))/.012)**2)*ss(.03,.06,ax)*ss(.16,.13,ax)*front*torso  # V-line
     back=ss(.2,.7,p.N[...,1])*torso
     H-=.0045*np.exp(-(ax/.017)**2)*back*ss(1.27,1.38,z)*ss(1.75,1.65,z);H+=.005*np.exp(-((ax-.035)/.018)**2)*back*ss(1.27,1.33,z)*ss(1.42,1.36,z)
     H-=.0035*np.exp(-(((z-1.50)+.55*(ax-.10))/.010)**2)*back*ss(.05,.09,ax)
@@ -113,7 +113,7 @@ def paint_skin(p,tone,blush,lip,sweat=.42,hairy=0,seed=0):
     # veins on arms
     v=np.abs(fbm(P*np.array([1,1,.45]),.055,2,seed+20)-.5);H+=.0011*np.exp(-(v/.022)**2)*p.arm*ss(.35,.8,p.fa+p.arm-.6)
     H+=.00030*(noise(P,.0035,2)-.5)+.0004*(fine-.5)
-    crease=np.clip(-ndi.gaussian_laplace(H,3)*0+(-H/.008),0,1);c=c*(1-.30*crease[...,None])
+    crease=np.clip(-ndi.gaussian_laplace(H,3)*0+(-H/.008),0,1);c=c*(1-.065*crease[...,None])
     p.lay(np.ones_like(z),c,None,0,0,True);p.h=p.h+H
     r=sweat+.16*(fbm(P,.03,3,seed+5)-.5)+.10*(big-.5);p.rough=np.clip(r+.08*p.hand,.24,.8)
     ln=maskimg('lips',RES);p.lay(ln*p.head*.8,lip,.38,0,0,True)
