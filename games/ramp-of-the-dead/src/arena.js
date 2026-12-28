@@ -2,7 +2,7 @@
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-export const RING_Y=.45,FLOOR=-.8,HALF=3.6,START=87,END=82,RAMP_W=4.25;
+export const RING_Y=.45,FLOOR=-.8,HALF=3.6,START=261,END=256,RAMP_W=4.25;
 export const time={value:0},excite={value:.25},fogC=new T.Color(0x0a1024);
 // three venues share one building: rows of seats, haze and light colours grow with the career
 export const VENUES=[{name:'Indie Circuit',rows:5,fog:0x130c14,beams:[[2,.85,.25],[2,.26,.34],[1.5,1.2,.85]]},{name:'Regional Arena',rows:10,fog:0x100b22,beams:[[.75,.42,2.1],[2,.28,.42],[1.5,1.35,1.1]]},{name:'World Stadium',rows:17,fog:0x0a1024,beams:[[.35,.75,2],[2,.28,.42],[1.5,1.35,1.1]]}];
@@ -37,7 +37,7 @@ export function buildArena(scene,tron){
  const steel=std({color:0x9aa2b0,metalness:1,roughness:.38,roughnessMap:scuff}),darkSteel=std({color:0x2b2f3a,metalness:.95,roughness:.45}),rubber=std({color:0x0c0d11,roughness:.7}),concrete=std({color:0x1a1c25,roughness:.88});
  A.steel=steel;
  // ---------- floor
- add(new T.PlaneGeometry(90,190),std({color:0x11131b,roughness:.62,metalness:.1,roughnessMap:scuff}),{p:[0,FLOOR,35],r:[-Math.PI/2,0,0]});
+ add(new T.PlaneGeometry(90,START+110),std({color:0x11131b,roughness:.62,metalness:.1,roughnessMap:scuff}),{p:[0,FLOOR,START/2-8],r:[-Math.PI/2,0,0]});
  // ---------- ramp: gloss-black deck panels, tread plate wings, light channels
  const L=START+3-HALF-1.2,zc=(START+3+HALF+1.2)/2;A.refl=new T.WebGLRenderTarget(512,384,{type:T.HalfFloatType});A.reflM={value:new T.Matrix4()};A.reflK={value:1};
  const deckC=tex(1024,1024,(g,w,h)=>{g.fillStyle='#15171f';g.fillRect(0,0,w,h);grain(g,w,h,.035,14000);for(let i=0;i<120;i++){g.strokeStyle=`rgba(190,200,220,${rnd()*.05})`;g.beginPath();const x=rnd()*w,y=rnd()*h;g.moveTo(x,y);g.lineTo(x+rnd()*60-30,y+rnd()*160-80);g.stroke()}g.strokeStyle='#05060a';g.lineWidth=7;for(const x of [0,w/4,w/2,w*3/4,w]){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke()}for(const y of [0,h/2,h]){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()}},{rep:[1,L/8]});
@@ -60,7 +60,7 @@ export function buildArena(scene,tron){
  // ---------- stands
  const ROWS=17,step=[[],[],[]],band=r=>r<5?0:r<10?1:2,upper=[],seats=[],fans=[],edge=[];const tier=r=>[r<2?r*.95:1.9+(r-2)*1.02,r<2?0:.35+(r-2)*.55];
  const zA=-16,zB=START+8;for(const s of [-1,1])for(let r=0;r<ROWS;r++){const [o,h]=tier(r),x=s*(RS+1.1+o+(0)),y=FLOOR+h;if(r>1){step[band(r)].push(new T.BoxGeometry(1.02,.55,zB-zA).translate(x,y-.275,(zA+zB)/2));if(r===2)edge.push(new T.BoxGeometry(.03,.03,zB-zA).translate(x-s*.51,y+.01,(zA+zB)/2))}
-  const z0=r<2&&0?0:zA;for(let z=z0;z<zB;z+=.74){const aisle=Math.abs(((z+400)%13.3)-6.6)<.62;if(aisle)continue;const xx=x+(rnd()-.5)*.12;if(z<-8&&r<0)continue;if(r>1&&r<9)seats.push([xx+s*.22,y,z,s>0?-Math.PI/2:Math.PI/2,r]);if(rnd()<.93)fans.push([xx,y,z+(rnd()-.5)*.14,s>0?-1:1,0,r])}}
+  const z0=r<2&&0?0:zA;for(let z=z0;z<zB;z+=.74){const aisle=Math.abs(((z+400)%13.3)-6.6)<.62;if(aisle)continue;const xx=x+(rnd()-.5)*.12;if(z<-8&&r<0)continue;if(r>1&&r<9&&z<70)seats.push([xx+s*.22,y,z,s>0?-Math.PI/2:Math.PI/2,r]);if(rnd()<.93)fans.push([xx,y,z+(rnd()-.5)*.14,s>0?-1:1,0,r])}}
  // floor seats between ramp barricade and the lower bowl
  for(const s of [-1,1])for(let z=RS+1.2;z<zB;z+=.74)if(Math.abs(((z+400)%13.3)-6.6)>.5&&rnd()<.95)fans.push([s*(BX+.75),FLOOR,z,-s,0,0]);
  // far end behind the big screen wall
@@ -83,7 +83,7 @@ export function buildArena(scene,tron){
  frame.push(at(truss(24,.6),0,14.5,wallZ+.2),at(truss(24,.6),0,4.1,wallZ+.2));
  // ---------- overhead rig
  const heads=[],lens=[],beams=[];const fixture=(x,y,z)=>{heads.push(box(.26,.34,.26,.06,1).translate(x,y-.42,z),box(.34,.10,.20,.03,1).translate(x,y-.20,z));lens.push(cyl(.105,.03,12).translate(x,y-.60,z))};
- for(let z=14;z<START+4;z+=9){frame.push(at(truss(17),0,7.6,z));for(let i=0;i<7;i++){const x=-7.2+i*2.4;fixture(x,7.6,z);if(i%2===0)beams.push([x,7,z,i%4===0?0:1,rnd()*6])}}
+ for(let z=14;z<START+4;z+=z<77?9:14){frame.push(at(truss(17),0,7.6,z));for(let i=0;i<7;i++){const x=-7.2+i*2.4;fixture(x,7.6,z);if(i%2===0)beams.push([x,7,z,i%4===0?0:1,rnd()*6])}}
  for(const s of [-1,1])frame.push(at(truss(START-4),s*8.3,7.6,(START+14)/2-2,0,Math.PI/2,0));
  for(const s of [-1,1]){frame.push(at(truss(11,.5),0,7.4,s*5),at(truss(10,.5),s*5.4,7.4,0,0,Math.PI/2,0),at(truss(10,.5),s*2.4,7.4,0,0,Math.PI/2,0));for(let i=0;i<8;i++){fixture(-4.9+i*1.4,7.4,s*5);fixture(s*5.4,7.4,-4.2+i*1.2)}for(let i=0;i<3;i++)beams.push([-4+i*4,6.8,s*5,2,rnd()*6])}
  add(merge(frame),std({color:0x4a505e,metalness:.95,roughness:.4}));add(merge(heads),std({color:0x08090d,roughness:.5,metalness:.4}));add(merge(lens),glow(0xfff2dc,7),{rs:false});
@@ -127,8 +127,8 @@ const iconPeople=(g,x,y,s)=>{g.save();g.translate(x,y);g.scale(s,s);for(const [d
 const iconBolt=(g,x,y,s)=>{g.save();g.translate(x,y);g.scale(s,s);g.beginPath();[[8,-46],[-26,6],[-4,6],[-12,46],[26,-10],[4,-10]].forEach(([a,b],i)=>i?g.lineTo(a,b):g.moveTo(a,b));g.fill();g.restore()};
 const frameGeo=(()=>{let g;return()=>g||(g=merge([-1,1].flatMap(s=>[box(.20,2.75,.26,.05).translate(s*2.0,1.37,0),box(.42,.30,.55,.06).translate(s*2.0,.15,0),box(.30,.16,.34,.05).translate(s*2.0,2.76,0)]).concat([box(4.1,.13,.20,.04).translate(0,2.80,0)])))})();
 const stripGeo=(()=>{let g;return()=>g||(g=merge([-1,1].flatMap(s=>[new T.BoxGeometry(.045,2.4,.02).translate(s*2.0,1.45,.14),new T.BoxGeometry(.02,2.4,.045).translate(s*1.89,1.45,0)]).concat([new T.BoxGeometry(3.7,.03,.02).translate(0,2.80,.11),new T.BoxGeometry(3.7,.02,.04).translate(0,.03,0)])))})();
-export function gate(kind,big,small,frameMat){const c=kind==='recruit'?new T.Color(.10,.78,1.25):new T.Color(1.35,.72,.10),g=new T.Group();
- const map=tex(768,512,(x,w,h)=>{x.clearRect(0,0,w,h);x.shadowColor='#fff';x.fillStyle='#fff';(kind==='recruit'?iconPeople:iconBolt)(x,w/2,92,1.35);x.font=`230px ${FONT}`;x.textAlign='center';x.textBaseline='middle';x.shadowBlur=20;x.fillText(big,w/2,278);x.shadowBlur=10;x.font=`74px ${FONT}`;x.fillText(small,w/2,438)},{an:8});
+export function gate(kind,big,small,frameMat){const c=kind==='lose'||kind==='weak'?new T.Color(1.5,.10,.09):kind==='recruit'?new T.Color(.10,.78,1.25):new T.Color(1.35,.72,.10),g=new T.Group();
+ const map=tex(768,512,(x,w,h)=>{x.clearRect(0,0,w,h);x.shadowColor='#fff';x.fillStyle='#fff';(kind==='recruit'||kind==='lose'?iconPeople:iconBolt)(x,w/2,92,1.35);x.font=`230px ${FONT}`;x.textAlign='center';x.textBaseline='middle';x.shadowBlur=20;x.fillText(big,w/2,278);x.shadowBlur=10;x.font=`74px ${FONT}`;x.fillText(small,w/2,438)},{an:8});
  const u={map:{value:map},t:time,c:{value:c},k:{value:0},off:{value:0},seed:{value:rnd()*9}};
  const m=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:u,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,vertexShader:`uniform float k;varying vec2 vUv;varying vec3 vW;void main(){vUv=uv;vec3 p=position;p.z+=k*sin(uv.x*9.+uv.y*7.)*.7;p.xy*=1.+k*.35;vec4 w=modelMatrix*vec4(p,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
   fragmentShader:`uniform sampler2D map;uniform vec3 c;uniform float t,k,off,seed;varying vec2 vUv;varying vec3 vW;float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}

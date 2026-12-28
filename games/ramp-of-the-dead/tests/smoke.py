@@ -18,12 +18,15 @@ KEY = 'ringside-ramp-v1'
 BOSS_MODELS = {'The Iron King': 'king', 'Gutter Jack': 'jack', 'Titan Maul': 'titan', 'The Phantom': 'phantom'}
 BRIDGE = """window.calls=[];window.RampNative={getItem:k=>k==='ringside-ramp-v1'?JSON.stringify({wins:8,credits:230,leader:0,power:0,recruits:0}):null,
 setItem:(k,v)=>calls.push(['save',k,v]),activateAudio:()=>calls.push(['audio']),haptic:()=>calls.push(['haptic'])}"""
-# Navigate to alternate recruit gates; no test-only health, progress or win injection.
-RAMP = """() => {const G=ringsideRamp;let wasEntrance=false;for(let i=0;i<1800&&['ramp','entrance'].includes(G.state.phase);i++){
+# Run the ramp as an attentive player: dodge what is coming, take the better gate, charge into rival packs.
+# `prefer` is the gate type to favour. No test-only health, progress or win injection.
+STEER = """(s,prefer)=>{const G=ringsideRamp,h=s.hazards[0],g=s.gates.find(g=>!g.done),worth=o=>o.type===prefer?3:o.type==='recruit'||o.type==='power'?2:0;
+ if(h&&h.gap<9&&(!g||h.gap<g.gap))G.steer(h.clear);else if(g)G.steer(worth(g.left)>=worth(g.right)?-2:2);if(RR.hot())G.action()}"""
+RAMP = """() => {const G=ringsideRamp,steer=STEER;let wasEntrance=false;for(let i=0;i<4500&&['ramp','entrance'].includes(G.state.phase);i++){
  const s=G.state;if(s.phase==='entrance')wasEntrance=true;
  if(s.bossHP!==s.bossMax||s.ringTime!==0)throw Error('boss activated before ring');
- if(s.phase==='ramp'){const gate=s.gates.find(g=>!g.done);if(gate)G.steer(gate.index%2===0?-2:2)}
- G.step(1/60)}return {state:G.state,wasEntrance}}"""
+ if(s.phase==='ramp')steer(s,'recruit');
+ G.step(1/60)}return {state:G.state,wasEntrance}}""".replace('STEER', STEER)
 # An ordinary player: strikes steadily, dodges, uses the third button when it offers a pin or a throw-out, tags when hurt.
 BOSS = """() => {const G=ringsideRamp;let slams=0,last=0,pins=0,held=false;for(let i=0;i<14000&&['ring','finish'].includes(G.state.phase);i++){
  const s=G.state;G.steer(s.warning>0?(s.warningX>0?-3.4:3.4):s.royal?Math.sin(i/90)*2.2:0);if(s.warning>last)slams++;last=s.warning;if(s.phase==='ring'){if(i%24===0)G.strike();
@@ -35,11 +38,11 @@ IDLE = """() => {const G=ringsideRamp;for(let i=0;i<9000&&['ring','finish'].incl
 
 
 # Enemies must visibly move: rivals close in faster than the ramp scrolls, bosses pace, stalk and charge.
-MOVES = """() => {const G=ringsideRamp,steps=n=>{for(let i=0;i<n;i++)G.step(1/60)},paced=[],stalk=[];
+MOVES = """() => {const G=ringsideRamp,steer=STEER,steps=n=>{for(let i=0;i<n;i++)G.step(1/60)},paced=[],stalk=[];
  const a=G.state;for(let i=0;i<60;i++){G.step(1/60);paced.push(G.state.bossX)}const b=G.state;
- for(let i=0;i<1800&&['ramp','entrance'].includes(G.state.phase);i++){const g=G.state.gates.find(g=>!g.done);if(g)G.steer(g.index%2===0?-2:2);G.step(1/60)}
+ for(let i=0;i<4500&&['ramp','entrance'].includes(G.state.phase);i++){if(G.state.phase==='ramp')steer(G.state,'recruit');G.step(1/60)}
  let charge=-9;for(let i=0;i<300&&G.state.phase==='ring';i++){G.steer(G.state.warning>0?3.4:0);G.step(1/60);stalk.push(G.state.bossX);charge=Math.max(charge,G.state.bossZ)}
- const span=v=>Math.max(...v)-Math.min(...v);return {rival:b.rivals[2].z-a.rivals[2].z,pace:span(paced),stalk:span(stalk),charge}}"""
+ const span=v=>Math.max(...v)-Math.min(...v);return {rival:b.rivals[2].z-a.rivals[2].z,pace:span(paced),stalk:span(stalk),charge}}""".replace('STEER', STEER)
 
 
 def ready(page):
@@ -188,9 +191,9 @@ def power_route(browser, url):
     page.goto(url)
     ready(page)
     play(page)
-    state = page.evaluate(RAMP.replace('gate.index%2===0?-2:2', 'gate.index%2===0?2:-2'))['state']
-    assert state['phase'] == 'ring' and state['mult'] == 4 and state['count'] >= 1, state
-    print(f"power route: PASS (faction {state['count']}, power {state['mult']}x)")
+    state = page.evaluate(RAMP.replace("steer(s,'recruit')", "steer(s,'power')"))['state']
+    assert state['phase'] == 'ring' and state['mult'] >= 2 and state['count'] >= 1, state
+    print(f"power route: PASS (faction {state['count']}, power {state['mult']:.1f}x)")
     context.close()
 
 
@@ -252,7 +255,7 @@ def journey(browser, url, label, viewport, bridged):
     page.locator('#resume').click()
     enter = page.evaluate(RAMP)
     assert enter['wasEntrance'] and enter['state']['phase'] == 'ring', enter
-    assert enter['state']['gateChoices'] == 6
+    assert enter['state']['gateChoices'] == 11
     assert enter['state']['bossHP'] == enter['state']['bossMax']
     assert page.locator('#strike').is_visible()
     result = page.evaluate(BOSS)
@@ -403,6 +406,38 @@ def walkouts(browser, url):
     context.close()
 
 
+def ramp(browser, url):
+    """The ramp is a real run: long enough, different each time, dodgeable, and costly to ignore."""
+    context = browser.new_context(viewport={'width': 393, 'height': 852})
+    page = context.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.goto(url)
+    run = """alert=>{const G=ringsideRamp,steer=STEER,kinds=new Set(),plan=G.state.gates.map(g=>g.left.type+g.right.type).join();let hits=0,unfair=0,t=0;
+        while(G.state.phase==='ramp'&&t<4500){const s=G.state,h=s.hazards[0];if(h)kinds.add(h.kind);if(alert)steer(s,'recruit');else G.steer(0);
+          const n=s.hazards.length&&h.gap;G.step(1/60);t++;if(document.querySelector('#toast').textContent.startsWith('OUCH')&&!window.was)hits++;window.was=document.querySelector('#toast').textContent.startsWith('OUCH')}
+        const s=G.state;return {phase:s.phase,sec:t/60,count:s.count,hits,plan,kinds:[...kinds],toast:document.querySelector('#act').offsetParent!==null}}""".replace('STEER', STEER)
+    plans, kinds, alert, idle = set(), set(), [], []
+    for wins in (0, 4, 9):
+        page.evaluate("([k,v])=>localStorage.setItem(k,JSON.stringify(v))", [KEY, {'wins': wins, 'power': wins // 3, 'recruits': wins // 4}])
+        page.reload()
+        ready(page)
+        for attentive in (True, False):
+            play(page) if attentive else (page.evaluate("()=>{ringsideRamp.menu();ringsideRamp.start('career')}"), skip(page))
+            got = page.evaluate(run, attentive)
+            plans.add(got['plan'])
+            kinds.update(got['kinds'])
+            (alert if attentive else idle).append(got)
+    assert not errors, errors
+    assert len(plans) == 6, 'every run must be laid out afresh'
+    assert {'rail', 'twin', 'case', 'spear', 'fire'} <= kinds, kinds
+    for got in alert:
+        assert got['phase'] == 'entrance' and 30 < got['sec'] < 60 and got['hits'] <= 2 and got['count'] >= 8, got
+    assert sum(g['hits'] for g in idle) >= 6 and any(g['phase'] in ('finish', 'lose') for g in idle), idle
+    print('ramp: PASS, seconds', [round(g['sec']) for g in alert], 'faction', [g['count'] for g in alert], '| standing still:', [(g['phase'], g['count']) for g in idle])
+    context.close()
+
+
 def finishers(browser, url):
     """Each leader has their own finisher: it must run start to end, land once, and hand control back."""
     lengths = []
@@ -433,7 +468,7 @@ CHECKS = {
     'single': lambda b, u: journey(b, u, 'single', {'width': 393, 'height': 852}, False),
     'duo': lambda b, u: journey(b, u, 'duo', {'width': 626, 'height': 890}, False),
     'native': lambda b, u: journey(b, u, 'native-career', {'width': 626, 'height': 890}, True),
-    'controls': all_controls, 'movement': movement, 'defeat': defeat, 'power': power_route, 'render': render, 'finishers': finishers, 'specials': specials, 'signatures': signatures, 'rules': rules, 'walkouts': walkouts, 'career': career,
+    'controls': all_controls, 'movement': movement, 'defeat': defeat, 'power': power_route, 'render': render, 'finishers': finishers, 'specials': specials, 'signatures': signatures, 'rules': rules, 'walkouts': walkouts, 'ramp': ramp, 'career': career,
 }
 
 if __name__ == '__main__':
